@@ -26,3 +26,12 @@ htmlcov/
 # Logs
 *.log
 
+
+# Artery segmentation generated data
+dataset/
+outputs/masks/
+outputs/predictions/
+outputs/checkpoints/
+*.pth
+*.pt
+*.ckpt

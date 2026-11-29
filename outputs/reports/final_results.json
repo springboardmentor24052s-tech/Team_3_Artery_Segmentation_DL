@@ -1,0 +1,2355 @@
+{
+    "project": {
+        "title": "Artery Segmentation and Stenosis Detection Using Advanced Deep Learning",
+        "dataset": "ARCADE",
+        "tasks": [
+            "Syntax segmentation",
+            "Stenosis segmentation"
+        ],
+        "report_generated_at": "2026-11-29T16:11:43.402929+05:30",
+        "status": "Research prototype"
+    },
+    "model_configuration": {
+        "architecture": "U-Net",
+        "input_channels": 1,
+        "syntax_output_classes": 26,
+        "stenosis_output_classes": 2,
+        "input_image_size": [
+            256,
+            256
+        ],
+        "device_used_for_training": "CPU"
+    },
+    "syntax_evaluation": {
+        "validation_images": 200,
+        "checkpoint": "syntax_best.pth",
+        "metrics_file": "syntax_validation_metrics.csv",
+        "class_wise_metrics": [
+            {
+                "class_id": "1",
+                "target_pixels": "32976",
+                "predicted_pixels": "0",
+                "true_positive": "0",
+                "false_positive": "0",
+                "false_negative": "32976",
+                "dice": "0.0",
+                "iou": "0.0"
+            },
+            {
+                "class_id": "2",
+                "target_pixels": "35956",
+                "predicted_pixels": "43814",
+                "true_positive": "562",
+                "false_positive": "43252",
+                "false_negative": "35394",
+                "dice": "0.014090510216871745",
+                "iou": "0.0070952429047561995"
+            },
+            {
+                "class_id": "3",
+                "target_pixels": "31860",
+                "predicted_pixels": "7127614",
+                "true_positive": "21752",
+                "false_positive": "7105862",
+                "false_negative": "10108",
+                "dice": "0.006076424050146692",
+                "iou": "0.003047470887770632"
+            },
+            {
+                "class_id": "4",
+                "target_pixels": "23228",
+                "predicted_pixels": "0",
+                "true_positive": "0",
+                "false_positive": "0",
+                "false_negative": "23228",
+                "dice": "0.0",
+                "iou": "0.0"
+            },
+            {
+                "class_id": "5",
+                "target_pixels": "41568",
+                "predicted_pixels": "0",
+                "true_positive": "0",
+                "false_positive": "0",
+                "false_negative": "41568",
+                "dice": "0.0",
+                "iou": "0.0"
+            },
+            {
+                "class_id": "6",
+                "target_pixels": "45625",
+                "predicted_pixels": "0",
+                "true_positive": "0",
+                "false_positive": "0",
+                "false_negative": "45625",
+                "dice": "0.0",
+                "iou": "0.0"
+            },
+            {
+                "class_id": "7",
+                "target_pixels": "37810",
+                "predicted_pixels": "0",
+                "true_positive": "0",
+                "false_positive": "0",
+                "false_negative": "37810",
+                "dice": "0.0",
+                "iou": "0.0"
+            },
+            {
+                "class_id": "8",
+                "target_pixels": "32461",
+                "predicted_pixels": "2",
+                "true_positive": "0",
+                "false_positive": "2",
+                "false_negative": "32461",
+                "dice": "0.0",
+                "iou": "0.0"
+            },
+            {
+                "class_id": "9",
+                "target_pixels": "24541",
+                "predicted_pixels": "73",
+                "true_positive": "0",
+                "false_positive": "73",
+                "false_negative": "24541",
+                "dice": "0.0",
+                "iou": "0.0"
+            },
+            {
+                "class_id": "10",
+                "target_pixels": "9597",
+                "predicted_pixels": "3819",
+                "true_positive": "0",
+                "false_positive": "3819",
+                "false_negative": "9597",
+                "dice": "0.0",
+                "iou": "0.0"
+            },
+            {
+                "class_id": "11",
+                "target_pixels": "4971",
+                "predicted_pixels": "48",
+                "true_positive": "0",
+                "false_positive": "48",
+                "false_negative": "4971",
+                "dice": "0.0",
+                "iou": "0.0"
+            },
+            {
+                "class_id": "12",
+                "target_pixels": "991",
+                "predicted_pixels": "40042",
+                "true_positive": "4",
+                "false_positive": "40038",
+                "false_negative": "987",
+                "dice": "0.00019496502814802844",
+                "iou": "9.749201784101551e-05"
+            },
+            {
+                "class_id": "13",
+                "target_pixels": "25524",
+                "predicted_pixels": "9682",
+                "true_positive": "0",
+                "false_positive": "9682",
+                "false_negative": "25524",
+                "dice": "0.0",
+                "iou": "0.0"
+            },
+            {
+                "class_id": "14",
+                "target_pixels": "9305",
+                "predicted_pixels": "1241",
+                "true_positive": "0",
+                "false_positive": "1241",
+                "false_negative": "9305",
+                "dice": "0.0",
+                "iou": "0.0"
+            },
+            {
+                "class_id": "15",
+                "target_pixels": "18926",
+                "predicted_pixels": "0",
+                "true_positive": "0",
+                "false_positive": "0",
+                "false_negative": "18926",
+                "dice": "0.0",
+                "iou": "0.0"
+            },
+            {
+                "class_id": "16",
+                "target_pixels": "27918",
+                "predicted_pixels": "0",
+                "true_positive": "0",
+                "false_positive": "0",
+                "false_negative": "27918",
+                "dice": "0.0",
+                "iou": "0.0"
+            },
+            {
+                "class_id": "17",
+                "target_pixels": "10798",
+                "predicted_pixels": "12031",
+                "true_positive": "3",
+                "false_positive": "12028",
+                "false_negative": "10795",
+                "dice": "0.0002628236015593049",
+                "iou": "0.0001314290721106933"
+            },
+            {
+                "class_id": "18",
+                "target_pixels": "10696",
+                "predicted_pixels": "0",
+                "true_positive": "0",
+                "false_positive": "0",
+                "false_negative": "10696",
+                "dice": "0.0",
+                "iou": "0.0"
+            },
+            {
+                "class_id": "19",
+                "target_pixels": "974",
+                "predicted_pixels": "1006503",
+                "true_positive": "51",
+                "false_positive": "1006452",
+                "false_negative": "923",
+                "dice": "0.00010124300604380942",
+                "iou": "5.062406568819893e-05"
+            },
+            {
+                "class_id": "20",
+                "target_pixels": "21328",
+                "predicted_pixels": "13549",
+                "true_positive": "3",
+                "false_positive": "13546",
+                "false_negative": "21325",
+                "dice": "0.00017203314505256416",
+                "iou": "8.602397201350977e-05"
+            },
+            {
+                "class_id": "21",
+                "target_pixels": "3468",
+                "predicted_pixels": "0",
+                "true_positive": "0",
+                "false_positive": "0",
+                "false_negative": "3468",
+                "dice": "0.0",
+                "iou": "0.0"
+            },
+            {
+                "class_id": "22",
+                "target_pixels": "5620",
+                "predicted_pixels": "0",
+                "true_positive": "0",
+                "false_positive": "0",
+                "false_negative": "5620",
+                "dice": "0.0",
+                "iou": "0.0"
+            },
+            {
+                "class_id": "23",
+                "target_pixels": "3759",
+                "predicted_pixels": "0",
+                "true_positive": "0",
+                "false_positive": "0",
+                "false_negative": "3759",
+                "dice": "0.0",
+                "iou": "0.0"
+            },
+            {
+                "class_id": "24",
+                "target_pixels": "7029",
+                "predicted_pixels": "516",
+                "true_positive": "0",
+                "false_positive": "516",
+                "false_negative": "7029",
+                "dice": "0.0",
+                "iou": "0.0"
+            },
+            {
+                "class_id": "25",
+                "target_pixels": "17811",
+                "predicted_pixels": "4109",
+                "true_positive": "0",
+                "false_positive": "4109",
+                "false_negative": "17811",
+                "dice": "0.0",
+                "iou": "0.0"
+            }
+        ],
+        "overall_metrics": {
+            "foreground_dice": 0.0051,
+            "foreground_iou": 0.0026,
+            "macro_dice": 0.0008,
+            "macro_iou": 0.0004,
+            "precision": 0.0027,
+            "recall": 0.0462
+        },
+        "note": "These values are from the recorded Syntax validation evaluation. Performance is very low and requires further improvement."
+    },
+    "stenosis_error_analysis": {
+        "source_file": "stenosis_error_analysis.csv",
+        "records": [
+            {
+                "filename": "54.png",
+                "TP": "283",
+                "FP": "1111",
+                "FN": "531",
+                "TN": "63611",
+                "Dice": "0.2563",
+                "Precision": "0.203",
+                "Recall": "0.3477"
+            },
+            {
+                "filename": "108.png",
+                "TP": "266",
+                "FP": "1081",
+                "FN": "12",
+                "TN": "64177",
+                "Dice": "0.3274",
+                "Precision": "0.1975",
+                "Recall": "0.9568"
+            },
+            {
+                "filename": "113.png",
+                "TP": "7",
+                "FP": "1081",
+                "FN": "478",
+                "TN": "63970",
+                "Dice": "0.0089",
+                "Precision": "0.0064",
+                "Recall": "0.0144"
+            },
+            {
+                "filename": "137.png",
+                "TP": "0",
+                "FP": "1040",
+                "FN": "222",
+                "TN": "64274",
+                "Dice": "0.0",
+                "Precision": "0.0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "41.png",
+                "TP": "286",
+                "FP": "1023",
+                "FN": "304",
+                "TN": "63923",
+                "Dice": "0.3012",
+                "Precision": "0.2185",
+                "Recall": "0.4847"
+            },
+            {
+                "filename": "160.png",
+                "TP": "320",
+                "FP": "1001",
+                "FN": "331",
+                "TN": "63884",
+                "Dice": "0.3245",
+                "Precision": "0.2422",
+                "Recall": "0.4916"
+            },
+            {
+                "filename": "174.png",
+                "TP": "0",
+                "FP": "1000",
+                "FN": "165",
+                "TN": "64371",
+                "Dice": "0.0",
+                "Precision": "0.0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "22.png",
+                "TP": "494",
+                "FP": "996",
+                "FN": "26",
+                "TN": "64020",
+                "Dice": "0.4915",
+                "Precision": "0.3315",
+                "Recall": "0.95"
+            },
+            {
+                "filename": "62.png",
+                "TP": "133",
+                "FP": "981",
+                "FN": "0",
+                "TN": "64422",
+                "Dice": "0.2133",
+                "Precision": "0.1194",
+                "Recall": "1.0"
+            },
+            {
+                "filename": "132.png",
+                "TP": "409",
+                "FP": "969",
+                "FN": "85",
+                "TN": "64073",
+                "Dice": "0.437",
+                "Precision": "0.2968",
+                "Recall": "0.8279"
+            },
+            {
+                "filename": "105.png",
+                "TP": "207",
+                "FP": "915",
+                "FN": "86",
+                "TN": "64328",
+                "Dice": "0.2926",
+                "Precision": "0.1845",
+                "Recall": "0.7065"
+            },
+            {
+                "filename": "148.png",
+                "TP": "341",
+                "FP": "905",
+                "FN": "576",
+                "TN": "63714",
+                "Dice": "0.3153",
+                "Precision": "0.2737",
+                "Recall": "0.3719"
+            },
+            {
+                "filename": "185.png",
+                "TP": "351",
+                "FP": "875",
+                "FN": "70",
+                "TN": "64240",
+                "Dice": "0.4262",
+                "Precision": "0.2863",
+                "Recall": "0.8337"
+            },
+            {
+                "filename": "127.png",
+                "TP": "173",
+                "FP": "859",
+                "FN": "218",
+                "TN": "64286",
+                "Dice": "0.2431",
+                "Precision": "0.1676",
+                "Recall": "0.4425"
+            },
+            {
+                "filename": "175.png",
+                "TP": "396",
+                "FP": "857",
+                "FN": "374",
+                "TN": "63909",
+                "Dice": "0.3915",
+                "Precision": "0.316",
+                "Recall": "0.5143"
+            },
+            {
+                "filename": "88.png",
+                "TP": "114",
+                "FP": "846",
+                "FN": "180",
+                "TN": "64396",
+                "Dice": "0.1818",
+                "Precision": "0.1187",
+                "Recall": "0.3878"
+            },
+            {
+                "filename": "152.png",
+                "TP": "0",
+                "FP": "833",
+                "FN": "220",
+                "TN": "64483",
+                "Dice": "0.0",
+                "Precision": "0.0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "178.png",
+                "TP": "0",
+                "FP": "831",
+                "FN": "99",
+                "TN": "64606",
+                "Dice": "0.0",
+                "Precision": "0.0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "120.png",
+                "TP": "258",
+                "FP": "802",
+                "FN": "100",
+                "TN": "64376",
+                "Dice": "0.3639",
+                "Precision": "0.2434",
+                "Recall": "0.7207"
+            },
+            {
+                "filename": "164.png",
+                "TP": "226",
+                "FP": "766",
+                "FN": "185",
+                "TN": "64359",
+                "Dice": "0.3222",
+                "Precision": "0.2278",
+                "Recall": "0.5499"
+            },
+            {
+                "filename": "188.png",
+                "TP": "235",
+                "FP": "766",
+                "FN": "23",
+                "TN": "64512",
+                "Dice": "0.3733",
+                "Precision": "0.2348",
+                "Recall": "0.9109"
+            },
+            {
+                "filename": "6.png",
+                "TP": "460",
+                "FP": "764",
+                "FN": "96",
+                "TN": "64216",
+                "Dice": "0.5169",
+                "Precision": "0.3758",
+                "Recall": "0.8273"
+            },
+            {
+                "filename": "76.png",
+                "TP": "15",
+                "FP": "749",
+                "FN": "274",
+                "TN": "64498",
+                "Dice": "0.0285",
+                "Precision": "0.0196",
+                "Recall": "0.0519"
+            },
+            {
+                "filename": "52.png",
+                "TP": "111",
+                "FP": "743",
+                "FN": "310",
+                "TN": "64372",
+                "Dice": "0.1741",
+                "Precision": "0.13",
+                "Recall": "0.2637"
+            },
+            {
+                "filename": "168.png",
+                "TP": "271",
+                "FP": "736",
+                "FN": "227",
+                "TN": "64302",
+                "Dice": "0.3601",
+                "Precision": "0.2691",
+                "Recall": "0.5442"
+            },
+            {
+                "filename": "65.png",
+                "TP": "0",
+                "FP": "735",
+                "FN": "82",
+                "TN": "64719",
+                "Dice": "0.0",
+                "Precision": "0.0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "135.png",
+                "TP": "0",
+                "FP": "729",
+                "FN": "154",
+                "TN": "64653",
+                "Dice": "0.0",
+                "Precision": "0.0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "97.png",
+                "TP": "164",
+                "FP": "713",
+                "FN": "1045",
+                "TN": "63614",
+                "Dice": "0.1572",
+                "Precision": "0.187",
+                "Recall": "0.1356"
+            },
+            {
+                "filename": "111.png",
+                "TP": "584",
+                "FP": "697",
+                "FN": "265",
+                "TN": "63990",
+                "Dice": "0.5484",
+                "Precision": "0.4559",
+                "Recall": "0.6879"
+            },
+            {
+                "filename": "192.png",
+                "TP": "0",
+                "FP": "692",
+                "FN": "99",
+                "TN": "64745",
+                "Dice": "0.0",
+                "Precision": "0.0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "128.png",
+                "TP": "54",
+                "FP": "685",
+                "FN": "541",
+                "TN": "64256",
+                "Dice": "0.081",
+                "Precision": "0.0731",
+                "Recall": "0.0908"
+            },
+            {
+                "filename": "94.png",
+                "TP": "216",
+                "FP": "682",
+                "FN": "473",
+                "TN": "64165",
+                "Dice": "0.2722",
+                "Precision": "0.2405",
+                "Recall": "0.3135"
+            },
+            {
+                "filename": "100.png",
+                "TP": "451",
+                "FP": "680",
+                "FN": "369",
+                "TN": "64036",
+                "Dice": "0.4623",
+                "Precision": "0.3988",
+                "Recall": "0.55"
+            },
+            {
+                "filename": "139.png",
+                "TP": "609",
+                "FP": "674",
+                "FN": "95",
+                "TN": "64158",
+                "Dice": "0.613",
+                "Precision": "0.4747",
+                "Recall": "0.8651"
+            },
+            {
+                "filename": "102.png",
+                "TP": "432",
+                "FP": "667",
+                "FN": "110",
+                "TN": "64327",
+                "Dice": "0.5265",
+                "Precision": "0.3931",
+                "Recall": "0.797"
+            },
+            {
+                "filename": "67.png",
+                "TP": "328",
+                "FP": "665",
+                "FN": "17",
+                "TN": "64526",
+                "Dice": "0.4903",
+                "Precision": "0.3303",
+                "Recall": "0.9507"
+            },
+            {
+                "filename": "53.png",
+                "TP": "0",
+                "FP": "656",
+                "FN": "382",
+                "TN": "64498",
+                "Dice": "0.0",
+                "Precision": "0.0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "85.png",
+                "TP": "86",
+                "FP": "645",
+                "FN": "252",
+                "TN": "64553",
+                "Dice": "0.1609",
+                "Precision": "0.1176",
+                "Recall": "0.2544"
+            },
+            {
+                "filename": "109.png",
+                "TP": "682",
+                "FP": "641",
+                "FN": "363",
+                "TN": "63850",
+                "Dice": "0.576",
+                "Precision": "0.5155",
+                "Recall": "0.6526"
+            },
+            {
+                "filename": "50.png",
+                "TP": "236",
+                "FP": "635",
+                "FN": "481",
+                "TN": "64184",
+                "Dice": "0.2972",
+                "Precision": "0.271",
+                "Recall": "0.3291"
+            },
+            {
+                "filename": "91.png",
+                "TP": "0",
+                "FP": "633",
+                "FN": "200",
+                "TN": "64703",
+                "Dice": "0.0",
+                "Precision": "0.0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "26.png",
+                "TP": "348",
+                "FP": "629",
+                "FN": "76",
+                "TN": "64483",
+                "Dice": "0.4968",
+                "Precision": "0.3562",
+                "Recall": "0.8208"
+            },
+            {
+                "filename": "121.png",
+                "TP": "302",
+                "FP": "621",
+                "FN": "297",
+                "TN": "64316",
+                "Dice": "0.3968",
+                "Precision": "0.3272",
+                "Recall": "0.5042"
+            },
+            {
+                "filename": "51.png",
+                "TP": "144",
+                "FP": "621",
+                "FN": "362",
+                "TN": "64409",
+                "Dice": "0.2266",
+                "Precision": "0.1882",
+                "Recall": "0.2846"
+            },
+            {
+                "filename": "106.png",
+                "TP": "218",
+                "FP": "620",
+                "FN": "71",
+                "TN": "64627",
+                "Dice": "0.3869",
+                "Precision": "0.2601",
+                "Recall": "0.7543"
+            },
+            {
+                "filename": "33.png",
+                "TP": "7",
+                "FP": "617",
+                "FN": "523",
+                "TN": "64389",
+                "Dice": "0.0121",
+                "Precision": "0.0112",
+                "Recall": "0.0132"
+            },
+            {
+                "filename": "138.png",
+                "TP": "91",
+                "FP": "616",
+                "FN": "98",
+                "TN": "64731",
+                "Dice": "0.2031",
+                "Precision": "0.1287",
+                "Recall": "0.4815"
+            },
+            {
+                "filename": "43.png",
+                "TP": "396",
+                "FP": "615",
+                "FN": "166",
+                "TN": "64359",
+                "Dice": "0.5035",
+                "Precision": "0.3917",
+                "Recall": "0.7046"
+            },
+            {
+                "filename": "30.png",
+                "TP": "290",
+                "FP": "610",
+                "FN": "248",
+                "TN": "64388",
+                "Dice": "0.4033",
+                "Precision": "0.3222",
+                "Recall": "0.539"
+            },
+            {
+                "filename": "57.png",
+                "TP": "0",
+                "FP": "609",
+                "FN": "305",
+                "TN": "64622",
+                "Dice": "0.0",
+                "Precision": "0.0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "42.png",
+                "TP": "112",
+                "FP": "605",
+                "FN": "393",
+                "TN": "64426",
+                "Dice": "0.1833",
+                "Precision": "0.1562",
+                "Recall": "0.2218"
+            },
+            {
+                "filename": "23.png",
+                "TP": "830",
+                "FP": "594",
+                "FN": "143",
+                "TN": "63969",
+                "Dice": "0.6925",
+                "Precision": "0.5829",
+                "Recall": "0.853"
+            },
+            {
+                "filename": "70.png",
+                "TP": "486",
+                "FP": "594",
+                "FN": "284",
+                "TN": "64172",
+                "Dice": "0.5254",
+                "Precision": "0.45",
+                "Recall": "0.6312"
+            },
+            {
+                "filename": "2.png",
+                "TP": "471",
+                "FP": "591",
+                "FN": "11",
+                "TN": "64463",
+                "Dice": "0.6101",
+                "Precision": "0.4435",
+                "Recall": "0.9772"
+            },
+            {
+                "filename": "35.png",
+                "TP": "600",
+                "FP": "575",
+                "FN": "151",
+                "TN": "64210",
+                "Dice": "0.6231",
+                "Precision": "0.5106",
+                "Recall": "0.7989"
+            },
+            {
+                "filename": "37.png",
+                "TP": "0",
+                "FP": "565",
+                "FN": "315",
+                "TN": "64656",
+                "Dice": "0.0",
+                "Precision": "0.0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "99.png",
+                "TP": "133",
+                "FP": "558",
+                "FN": "420",
+                "TN": "64425",
+                "Dice": "0.2138",
+                "Precision": "0.1925",
+                "Recall": "0.2405"
+            },
+            {
+                "filename": "165.png",
+                "TP": "222",
+                "FP": "544",
+                "FN": "67",
+                "TN": "64703",
+                "Dice": "0.4209",
+                "Precision": "0.2898",
+                "Recall": "0.7682"
+            },
+            {
+                "filename": "115.png",
+                "TP": "169",
+                "FP": "540",
+                "FN": "195",
+                "TN": "64632",
+                "Dice": "0.315",
+                "Precision": "0.2384",
+                "Recall": "0.4643"
+            },
+            {
+                "filename": "166.png",
+                "TP": "591",
+                "FP": "538",
+                "FN": "133",
+                "TN": "64274",
+                "Dice": "0.6379",
+                "Precision": "0.5235",
+                "Recall": "0.8163"
+            },
+            {
+                "filename": "48.png",
+                "TP": "198",
+                "FP": "534",
+                "FN": "6",
+                "TN": "64798",
+                "Dice": "0.4231",
+                "Precision": "0.2705",
+                "Recall": "0.9706"
+            },
+            {
+                "filename": "96.png",
+                "TP": "360",
+                "FP": "534",
+                "FN": "36",
+                "TN": "64606",
+                "Dice": "0.5581",
+                "Precision": "0.4027",
+                "Recall": "0.9091"
+            },
+            {
+                "filename": "125.png",
+                "TP": "0",
+                "FP": "524",
+                "FN": "187",
+                "TN": "64825",
+                "Dice": "0.0",
+                "Precision": "0.0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "83.png",
+                "TP": "221",
+                "FP": "524",
+                "FN": "91",
+                "TN": "64700",
+                "Dice": "0.4182",
+                "Precision": "0.2966",
+                "Recall": "0.7083"
+            },
+            {
+                "filename": "154.png",
+                "TP": "260",
+                "FP": "518",
+                "FN": "243",
+                "TN": "64515",
+                "Dice": "0.4059",
+                "Precision": "0.3342",
+                "Recall": "0.5169"
+            },
+            {
+                "filename": "75.png",
+                "TP": "528",
+                "FP": "515",
+                "FN": "209",
+                "TN": "64284",
+                "Dice": "0.5933",
+                "Precision": "0.5062",
+                "Recall": "0.7164"
+            },
+            {
+                "filename": "194.png",
+                "TP": "362",
+                "FP": "513",
+                "FN": "486",
+                "TN": "64175",
+                "Dice": "0.4202",
+                "Precision": "0.4137",
+                "Recall": "0.4269"
+            },
+            {
+                "filename": "73.png",
+                "TP": "369",
+                "FP": "507",
+                "FN": "477",
+                "TN": "64183",
+                "Dice": "0.4286",
+                "Precision": "0.4212",
+                "Recall": "0.4362"
+            },
+            {
+                "filename": "8.png",
+                "TP": "238",
+                "FP": "506",
+                "FN": "112",
+                "TN": "64680",
+                "Dice": "0.4351",
+                "Precision": "0.3199",
+                "Recall": "0.68"
+            },
+            {
+                "filename": "4.png",
+                "TP": "238",
+                "FP": "505",
+                "FN": "124",
+                "TN": "64669",
+                "Dice": "0.4308",
+                "Precision": "0.3203",
+                "Recall": "0.6575"
+            },
+            {
+                "filename": "134.png",
+                "TP": "0",
+                "FP": "503",
+                "FN": "93",
+                "TN": "64940",
+                "Dice": "0.0",
+                "Precision": "0.0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "156.png",
+                "TP": "170",
+                "FP": "502",
+                "FN": "193",
+                "TN": "64671",
+                "Dice": "0.3285",
+                "Precision": "0.253",
+                "Recall": "0.4683"
+            },
+            {
+                "filename": "95.png",
+                "TP": "299",
+                "FP": "502",
+                "FN": "239",
+                "TN": "64496",
+                "Dice": "0.4466",
+                "Precision": "0.3733",
+                "Recall": "0.5558"
+            },
+            {
+                "filename": "197.png",
+                "TP": "142",
+                "FP": "499",
+                "FN": "137",
+                "TN": "64758",
+                "Dice": "0.3087",
+                "Precision": "0.2215",
+                "Recall": "0.509"
+            },
+            {
+                "filename": "17.png",
+                "TP": "90",
+                "FP": "493",
+                "FN": "508",
+                "TN": "64445",
+                "Dice": "0.1524",
+                "Precision": "0.1544",
+                "Recall": "0.1505"
+            },
+            {
+                "filename": "87.png",
+                "TP": "227",
+                "FP": "487",
+                "FN": "562",
+                "TN": "64260",
+                "Dice": "0.3021",
+                "Precision": "0.3179",
+                "Recall": "0.2877"
+            },
+            {
+                "filename": "186.png",
+                "TP": "94",
+                "FP": "469",
+                "FN": "580",
+                "TN": "64393",
+                "Dice": "0.152",
+                "Precision": "0.167",
+                "Recall": "0.1395"
+            },
+            {
+                "filename": "12.png",
+                "TP": "367",
+                "FP": "465",
+                "FN": "425",
+                "TN": "64279",
+                "Dice": "0.452",
+                "Precision": "0.4411",
+                "Recall": "0.4634"
+            },
+            {
+                "filename": "34.png",
+                "TP": "0",
+                "FP": "465",
+                "FN": "267",
+                "TN": "64804",
+                "Dice": "0.0",
+                "Precision": "0.0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "169.png",
+                "TP": "419",
+                "FP": "463",
+                "FN": "54",
+                "TN": "64600",
+                "Dice": "0.6185",
+                "Precision": "0.4751",
+                "Recall": "0.8858"
+            },
+            {
+                "filename": "140.png",
+                "TP": "109",
+                "FP": "452",
+                "FN": "365",
+                "TN": "64610",
+                "Dice": "0.2106",
+                "Precision": "0.1943",
+                "Recall": "0.23"
+            },
+            {
+                "filename": "16.png",
+                "TP": "0",
+                "FP": "452",
+                "FN": "401",
+                "TN": "64683",
+                "Dice": "0.0",
+                "Precision": "0.0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "74.png",
+                "TP": "0",
+                "FP": "446",
+                "FN": "848",
+                "TN": "64242",
+                "Dice": "0.0",
+                "Precision": "0.0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "162.png",
+                "TP": "381",
+                "FP": "441",
+                "FN": "42",
+                "TN": "64672",
+                "Dice": "0.612",
+                "Precision": "0.4635",
+                "Recall": "0.9007"
+            },
+            {
+                "filename": "69.png",
+                "TP": "0",
+                "FP": "439",
+                "FN": "235",
+                "TN": "64862",
+                "Dice": "0.0",
+                "Precision": "0.0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "25.png",
+                "TP": "103",
+                "FP": "434",
+                "FN": "21",
+                "TN": "64978",
+                "Dice": "0.3116",
+                "Precision": "0.1918",
+                "Recall": "0.8306"
+            },
+            {
+                "filename": "122.png",
+                "TP": "552",
+                "FP": "431",
+                "FN": "193",
+                "TN": "64360",
+                "Dice": "0.6389",
+                "Precision": "0.5615",
+                "Recall": "0.7409"
+            },
+            {
+                "filename": "184.png",
+                "TP": "266",
+                "FP": "431",
+                "FN": "37",
+                "TN": "64802",
+                "Dice": "0.532",
+                "Precision": "0.3816",
+                "Recall": "0.8779"
+            },
+            {
+                "filename": "161.png",
+                "TP": "189",
+                "FP": "427",
+                "FN": "211",
+                "TN": "64709",
+                "Dice": "0.372",
+                "Precision": "0.3068",
+                "Recall": "0.4725"
+            },
+            {
+                "filename": "145.png",
+                "TP": "283",
+                "FP": "412",
+                "FN": "605",
+                "TN": "64236",
+                "Dice": "0.3575",
+                "Precision": "0.4072",
+                "Recall": "0.3187"
+            },
+            {
+                "filename": "117.png",
+                "TP": "273",
+                "FP": "395",
+                "FN": "11",
+                "TN": "64857",
+                "Dice": "0.5735",
+                "Precision": "0.4087",
+                "Recall": "0.9613"
+            },
+            {
+                "filename": "7.png",
+                "TP": "155",
+                "FP": "394",
+                "FN": "82",
+                "TN": "64905",
+                "Dice": "0.3944",
+                "Precision": "0.2823",
+                "Recall": "0.654"
+            },
+            {
+                "filename": "29.png",
+                "TP": "0",
+                "FP": "390",
+                "FN": "286",
+                "TN": "64860",
+                "Dice": "0.0",
+                "Precision": "0.0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "118.png",
+                "TP": "101",
+                "FP": "386",
+                "FN": "1224",
+                "TN": "63825",
+                "Dice": "0.1115",
+                "Precision": "0.2074",
+                "Recall": "0.0762"
+            },
+            {
+                "filename": "86.png",
+                "TP": "465",
+                "FP": "386",
+                "FN": "484",
+                "TN": "64201",
+                "Dice": "0.5167",
+                "Precision": "0.5464",
+                "Recall": "0.49"
+            },
+            {
+                "filename": "58.png",
+                "TP": "339",
+                "FP": "382",
+                "FN": "230",
+                "TN": "64585",
+                "Dice": "0.5256",
+                "Precision": "0.4702",
+                "Recall": "0.5958"
+            },
+            {
+                "filename": "170.png",
+                "TP": "501",
+                "FP": "380",
+                "FN": "58",
+                "TN": "64597",
+                "Dice": "0.6958",
+                "Precision": "0.5687",
+                "Recall": "0.8962"
+            },
+            {
+                "filename": "71.png",
+                "TP": "288",
+                "FP": "380",
+                "FN": "461",
+                "TN": "64407",
+                "Dice": "0.4065",
+                "Precision": "0.4311",
+                "Recall": "0.3845"
+            },
+            {
+                "filename": "114.png",
+                "TP": "496",
+                "FP": "379",
+                "FN": "657",
+                "TN": "64004",
+                "Dice": "0.4892",
+                "Precision": "0.5669",
+                "Recall": "0.4302"
+            },
+            {
+                "filename": "13.png",
+                "TP": "524",
+                "FP": "375",
+                "FN": "346",
+                "TN": "64291",
+                "Dice": "0.5924",
+                "Precision": "0.5829",
+                "Recall": "0.6023"
+            },
+            {
+                "filename": "55.png",
+                "TP": "197",
+                "FP": "374",
+                "FN": "734",
+                "TN": "64231",
+                "Dice": "0.2623",
+                "Precision": "0.345",
+                "Recall": "0.2116"
+            },
+            {
+                "filename": "142.png",
+                "TP": "632",
+                "FP": "361",
+                "FN": "1855",
+                "TN": "62688",
+                "Dice": "0.3632",
+                "Precision": "0.6365",
+                "Recall": "0.2541"
+            },
+            {
+                "filename": "143.png",
+                "TP": "480",
+                "FP": "356",
+                "FN": "654",
+                "TN": "64046",
+                "Dice": "0.4873",
+                "Precision": "0.5742",
+                "Recall": "0.4233"
+            },
+            {
+                "filename": "92.png",
+                "TP": "170",
+                "FP": "351",
+                "FN": "359",
+                "TN": "64656",
+                "Dice": "0.3238",
+                "Precision": "0.3263",
+                "Recall": "0.3214"
+            },
+            {
+                "filename": "131.png",
+                "TP": "46",
+                "FP": "348",
+                "FN": "867",
+                "TN": "64275",
+                "Dice": "0.0704",
+                "Precision": "0.1168",
+                "Recall": "0.0504"
+            },
+            {
+                "filename": "1.png",
+                "TP": "790",
+                "FP": "344",
+                "FN": "88",
+                "TN": "64314",
+                "Dice": "0.7853",
+                "Precision": "0.6966",
+                "Recall": "0.8998"
+            },
+            {
+                "filename": "15.png",
+                "TP": "219",
+                "FP": "344",
+                "FN": "177",
+                "TN": "64796",
+                "Dice": "0.4567",
+                "Precision": "0.389",
+                "Recall": "0.553"
+            },
+            {
+                "filename": "179.png",
+                "TP": "319",
+                "FP": "333",
+                "FN": "567",
+                "TN": "64317",
+                "Dice": "0.4148",
+                "Precision": "0.4893",
+                "Recall": "0.36"
+            },
+            {
+                "filename": "103.png",
+                "TP": "480",
+                "FP": "332",
+                "FN": "81",
+                "TN": "64643",
+                "Dice": "0.6992",
+                "Precision": "0.5911",
+                "Recall": "0.8556"
+            },
+            {
+                "filename": "36.png",
+                "TP": "230",
+                "FP": "326",
+                "FN": "469",
+                "TN": "64511",
+                "Dice": "0.3665",
+                "Precision": "0.4137",
+                "Recall": "0.329"
+            },
+            {
+                "filename": "11.png",
+                "TP": "288",
+                "FP": "324",
+                "FN": "266",
+                "TN": "64658",
+                "Dice": "0.494",
+                "Precision": "0.4706",
+                "Recall": "0.5199"
+            },
+            {
+                "filename": "78.png",
+                "TP": "436",
+                "FP": "315",
+                "FN": "285",
+                "TN": "64500",
+                "Dice": "0.5924",
+                "Precision": "0.5806",
+                "Recall": "0.6047"
+            },
+            {
+                "filename": "98.png",
+                "TP": "181",
+                "FP": "313",
+                "FN": "132",
+                "TN": "64910",
+                "Dice": "0.4486",
+                "Precision": "0.3664",
+                "Recall": "0.5783"
+            },
+            {
+                "filename": "5.png",
+                "TP": "409",
+                "FP": "311",
+                "FN": "58",
+                "TN": "64758",
+                "Dice": "0.6891",
+                "Precision": "0.5681",
+                "Recall": "0.8758"
+            },
+            {
+                "filename": "136.png",
+                "TP": "71",
+                "FP": "305",
+                "FN": "137",
+                "TN": "65023",
+                "Dice": "0.2432",
+                "Precision": "0.1888",
+                "Recall": "0.3413"
+            },
+            {
+                "filename": "149.png",
+                "TP": "271",
+                "FP": "305",
+                "FN": "255",
+                "TN": "64705",
+                "Dice": "0.4918",
+                "Precision": "0.4705",
+                "Recall": "0.5152"
+            },
+            {
+                "filename": "20.png",
+                "TP": "374",
+                "FP": "294",
+                "FN": "45",
+                "TN": "64823",
+                "Dice": "0.6881",
+                "Precision": "0.5599",
+                "Recall": "0.8926"
+            },
+            {
+                "filename": "195.png",
+                "TP": "326",
+                "FP": "293",
+                "FN": "221",
+                "TN": "64696",
+                "Dice": "0.5592",
+                "Precision": "0.5267",
+                "Recall": "0.596"
+            },
+            {
+                "filename": "18.png",
+                "TP": "121",
+                "FP": "287",
+                "FN": "90",
+                "TN": "65038",
+                "Dice": "0.391",
+                "Precision": "0.2966",
+                "Recall": "0.5735"
+            },
+            {
+                "filename": "153.png",
+                "TP": "291",
+                "FP": "285",
+                "FN": "104",
+                "TN": "64856",
+                "Dice": "0.5994",
+                "Precision": "0.5052",
+                "Recall": "0.7367"
+            },
+            {
+                "filename": "182.png",
+                "TP": "0",
+                "FP": "279",
+                "FN": "717",
+                "TN": "64540",
+                "Dice": "0.0",
+                "Precision": "0.0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "147.png",
+                "TP": "424",
+                "FP": "273",
+                "FN": "717",
+                "TN": "64122",
+                "Dice": "0.4614",
+                "Precision": "0.6083",
+                "Recall": "0.3716"
+            },
+            {
+                "filename": "196.png",
+                "TP": "439",
+                "FP": "273",
+                "FN": "506",
+                "TN": "64318",
+                "Dice": "0.5299",
+                "Precision": "0.6166",
+                "Recall": "0.4646"
+            },
+            {
+                "filename": "10.png",
+                "TP": "551",
+                "FP": "271",
+                "FN": "145",
+                "TN": "64569",
+                "Dice": "0.726",
+                "Precision": "0.6703",
+                "Recall": "0.7917"
+            },
+            {
+                "filename": "150.png",
+                "TP": "220",
+                "FP": "266",
+                "FN": "180",
+                "TN": "64870",
+                "Dice": "0.4966",
+                "Precision": "0.4527",
+                "Recall": "0.55"
+            },
+            {
+                "filename": "159.png",
+                "TP": "556",
+                "FP": "265",
+                "FN": "169",
+                "TN": "64546",
+                "Dice": "0.7193",
+                "Precision": "0.6772",
+                "Recall": "0.7669"
+            },
+            {
+                "filename": "66.png",
+                "TP": "229",
+                "FP": "265",
+                "FN": "362",
+                "TN": "64680",
+                "Dice": "0.4221",
+                "Precision": "0.4636",
+                "Recall": "0.3875"
+            },
+            {
+                "filename": "123.png",
+                "TP": "62",
+                "FP": "257",
+                "FN": "279",
+                "TN": "64938",
+                "Dice": "0.1879",
+                "Precision": "0.1944",
+                "Recall": "0.1818"
+            },
+            {
+                "filename": "93.png",
+                "TP": "431",
+                "FP": "256",
+                "FN": "532",
+                "TN": "64317",
+                "Dice": "0.5224",
+                "Precision": "0.6274",
+                "Recall": "0.4476"
+            },
+            {
+                "filename": "80.png",
+                "TP": "115",
+                "FP": "255",
+                "FN": "303",
+                "TN": "64863",
+                "Dice": "0.2919",
+                "Precision": "0.3108",
+                "Recall": "0.2751"
+            },
+            {
+                "filename": "167.png",
+                "TP": "331",
+                "FP": "249",
+                "FN": "58",
+                "TN": "64898",
+                "Dice": "0.6832",
+                "Precision": "0.5707",
+                "Recall": "0.8509"
+            },
+            {
+                "filename": "56.png",
+                "TP": "342",
+                "FP": "249",
+                "FN": "285",
+                "TN": "64660",
+                "Dice": "0.5616",
+                "Precision": "0.5787",
+                "Recall": "0.5455"
+            },
+            {
+                "filename": "82.png",
+                "TP": "67",
+                "FP": "245",
+                "FN": "290",
+                "TN": "64934",
+                "Dice": "0.2003",
+                "Precision": "0.2147",
+                "Recall": "0.1877"
+            },
+            {
+                "filename": "49.png",
+                "TP": "0",
+                "FP": "244",
+                "FN": "260",
+                "TN": "65032",
+                "Dice": "0.0",
+                "Precision": "0.0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "28.png",
+                "TP": "363",
+                "FP": "243",
+                "FN": "273",
+                "TN": "64657",
+                "Dice": "0.5845",
+                "Precision": "0.599",
+                "Recall": "0.5708"
+            },
+            {
+                "filename": "19.png",
+                "TP": "194",
+                "FP": "239",
+                "FN": "437",
+                "TN": "64666",
+                "Dice": "0.3647",
+                "Precision": "0.448",
+                "Recall": "0.3074"
+            },
+            {
+                "filename": "190.png",
+                "TP": "584",
+                "FP": "226",
+                "FN": "198",
+                "TN": "64528",
+                "Dice": "0.7337",
+                "Precision": "0.721",
+                "Recall": "0.7468"
+            },
+            {
+                "filename": "104.png",
+                "TP": "350",
+                "FP": "224",
+                "FN": "565",
+                "TN": "64397",
+                "Dice": "0.4701",
+                "Precision": "0.6098",
+                "Recall": "0.3825"
+            },
+            {
+                "filename": "39.png",
+                "TP": "193",
+                "FP": "221",
+                "FN": "115",
+                "TN": "65007",
+                "Dice": "0.5346",
+                "Precision": "0.4662",
+                "Recall": "0.6266"
+            },
+            {
+                "filename": "183.png",
+                "TP": "139",
+                "FP": "220",
+                "FN": "116",
+                "TN": "65061",
+                "Dice": "0.4528",
+                "Precision": "0.3872",
+                "Recall": "0.5451"
+            },
+            {
+                "filename": "47.png",
+                "TP": "497",
+                "FP": "216",
+                "FN": "181",
+                "TN": "64642",
+                "Dice": "0.7146",
+                "Precision": "0.6971",
+                "Recall": "0.733"
+            },
+            {
+                "filename": "90.png",
+                "TP": "564",
+                "FP": "216",
+                "FN": "528",
+                "TN": "64228",
+                "Dice": "0.6026",
+                "Precision": "0.7231",
+                "Recall": "0.5165"
+            },
+            {
+                "filename": "21.png",
+                "TP": "290",
+                "FP": "212",
+                "FN": "459",
+                "TN": "64575",
+                "Dice": "0.4636",
+                "Precision": "0.5777",
+                "Recall": "0.3872"
+            },
+            {
+                "filename": "61.png",
+                "TP": "592",
+                "FP": "210",
+                "FN": "287",
+                "TN": "64447",
+                "Dice": "0.7043",
+                "Precision": "0.7382",
+                "Recall": "0.6735"
+            },
+            {
+                "filename": "163.png",
+                "TP": "0",
+                "FP": "208",
+                "FN": "258",
+                "TN": "65070",
+                "Dice": "0.0",
+                "Precision": "0.0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "176.png",
+                "TP": "253",
+                "FP": "206",
+                "FN": "269",
+                "TN": "64808",
+                "Dice": "0.5158",
+                "Precision": "0.5512",
+                "Recall": "0.4847"
+            },
+            {
+                "filename": "63.png",
+                "TP": "676",
+                "FP": "200",
+                "FN": "98",
+                "TN": "64562",
+                "Dice": "0.8194",
+                "Precision": "0.7717",
+                "Recall": "0.8734"
+            },
+            {
+                "filename": "200.png",
+                "TP": "359",
+                "FP": "199",
+                "FN": "258",
+                "TN": "64720",
+                "Dice": "0.6111",
+                "Precision": "0.6434",
+                "Recall": "0.5818"
+            },
+            {
+                "filename": "68.png",
+                "TP": "373",
+                "FP": "199",
+                "FN": "103",
+                "TN": "64861",
+                "Dice": "0.7118",
+                "Precision": "0.6521",
+                "Recall": "0.7836"
+            },
+            {
+                "filename": "189.png",
+                "TP": "334",
+                "FP": "198",
+                "FN": "52",
+                "TN": "64952",
+                "Dice": "0.7277",
+                "Precision": "0.6278",
+                "Recall": "0.8653"
+            },
+            {
+                "filename": "130.png",
+                "TP": "348",
+                "FP": "191",
+                "FN": "445",
+                "TN": "64552",
+                "Dice": "0.5225",
+                "Precision": "0.6456",
+                "Recall": "0.4388"
+            },
+            {
+                "filename": "193.png",
+                "TP": "409",
+                "FP": "188",
+                "FN": "345",
+                "TN": "64594",
+                "Dice": "0.6055",
+                "Precision": "0.6851",
+                "Recall": "0.5424"
+            },
+            {
+                "filename": "32.png",
+                "TP": "123",
+                "FP": "184",
+                "FN": "279",
+                "TN": "64950",
+                "Dice": "0.347",
+                "Precision": "0.4007",
+                "Recall": "0.306"
+            },
+            {
+                "filename": "38.png",
+                "TP": "414",
+                "FP": "183",
+                "FN": "368",
+                "TN": "64571",
+                "Dice": "0.6004",
+                "Precision": "0.6935",
+                "Recall": "0.5294"
+            },
+            {
+                "filename": "77.png",
+                "TP": "303",
+                "FP": "181",
+                "FN": "193",
+                "TN": "64859",
+                "Dice": "0.6184",
+                "Precision": "0.626",
+                "Recall": "0.6109"
+            },
+            {
+                "filename": "158.png",
+                "TP": "129",
+                "FP": "176",
+                "FN": "145",
+                "TN": "65086",
+                "Dice": "0.4456",
+                "Precision": "0.423",
+                "Recall": "0.4708"
+            },
+            {
+                "filename": "181.png",
+                "TP": "332",
+                "FP": "173",
+                "FN": "119",
+                "TN": "64912",
+                "Dice": "0.6946",
+                "Precision": "0.6574",
+                "Recall": "0.7361"
+            },
+            {
+                "filename": "24.png",
+                "TP": "463",
+                "FP": "172",
+                "FN": "483",
+                "TN": "64418",
+                "Dice": "0.5857",
+                "Precision": "0.7291",
+                "Recall": "0.4894"
+            },
+            {
+                "filename": "31.png",
+                "TP": "694",
+                "FP": "170",
+                "FN": "498",
+                "TN": "64174",
+                "Dice": "0.6751",
+                "Precision": "0.8032",
+                "Recall": "0.5822"
+            },
+            {
+                "filename": "45.png",
+                "TP": "546",
+                "FP": "164",
+                "FN": "407",
+                "TN": "64419",
+                "Dice": "0.6566",
+                "Precision": "0.769",
+                "Recall": "0.5729"
+            },
+            {
+                "filename": "151.png",
+                "TP": "87",
+                "FP": "161",
+                "FN": "91",
+                "TN": "65197",
+                "Dice": "0.4085",
+                "Precision": "0.3508",
+                "Recall": "0.4888"
+            },
+            {
+                "filename": "81.png",
+                "TP": "304",
+                "FP": "161",
+                "FN": "450",
+                "TN": "64621",
+                "Dice": "0.4988",
+                "Precision": "0.6538",
+                "Recall": "0.4032"
+            },
+            {
+                "filename": "72.png",
+                "TP": "92",
+                "FP": "160",
+                "FN": "834",
+                "TN": "64450",
+                "Dice": "0.1562",
+                "Precision": "0.3651",
+                "Recall": "0.0994"
+            },
+            {
+                "filename": "101.png",
+                "TP": "255",
+                "FP": "156",
+                "FN": "426",
+                "TN": "64699",
+                "Dice": "0.467",
+                "Precision": "0.6204",
+                "Recall": "0.3744"
+            },
+            {
+                "filename": "107.png",
+                "TP": "207",
+                "FP": "147",
+                "FN": "507",
+                "TN": "64675",
+                "Dice": "0.3876",
+                "Precision": "0.5847",
+                "Recall": "0.2899"
+            },
+            {
+                "filename": "144.png",
+                "TP": "0",
+                "FP": "141",
+                "FN": "989",
+                "TN": "64406",
+                "Dice": "0.0",
+                "Precision": "0.0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "14.png",
+                "TP": "88",
+                "FP": "134",
+                "FN": "964",
+                "TN": "64350",
+                "Dice": "0.1381",
+                "Precision": "0.3964",
+                "Recall": "0.0837"
+            },
+            {
+                "filename": "173.png",
+                "TP": "10",
+                "FP": "130",
+                "FN": "47",
+                "TN": "65349",
+                "Dice": "0.1015",
+                "Precision": "0.0714",
+                "Recall": "0.1754"
+            },
+            {
+                "filename": "89.png",
+                "TP": "228",
+                "FP": "123",
+                "FN": "157",
+                "TN": "65028",
+                "Dice": "0.6196",
+                "Precision": "0.6496",
+                "Recall": "0.5922"
+            },
+            {
+                "filename": "133.png",
+                "TP": "183",
+                "FP": "122",
+                "FN": "254",
+                "TN": "64977",
+                "Dice": "0.4933",
+                "Precision": "0.6",
+                "Recall": "0.4188"
+            },
+            {
+                "filename": "27.png",
+                "TP": "3",
+                "FP": "103",
+                "FN": "118",
+                "TN": "65312",
+                "Dice": "0.0264",
+                "Precision": "0.0283",
+                "Recall": "0.0248"
+            },
+            {
+                "filename": "171.png",
+                "TP": "178",
+                "FP": "102",
+                "FN": "727",
+                "TN": "64529",
+                "Dice": "0.3004",
+                "Precision": "0.6357",
+                "Recall": "0.1967"
+            },
+            {
+                "filename": "157.png",
+                "TP": "0",
+                "FP": "100",
+                "FN": "105",
+                "TN": "65331",
+                "Dice": "0.0",
+                "Precision": "0.0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "141.png",
+                "TP": "338",
+                "FP": "95",
+                "FN": "76",
+                "TN": "65027",
+                "Dice": "0.7981",
+                "Precision": "0.7806",
+                "Recall": "0.8164"
+            },
+            {
+                "filename": "59.png",
+                "TP": "471",
+                "FP": "90",
+                "FN": "454",
+                "TN": "64521",
+                "Dice": "0.6339",
+                "Precision": "0.8396",
+                "Recall": "0.5092"
+            },
+            {
+                "filename": "124.png",
+                "TP": "500",
+                "FP": "88",
+                "FN": "345",
+                "TN": "64603",
+                "Dice": "0.6978",
+                "Precision": "0.8503",
+                "Recall": "0.5917"
+            },
+            {
+                "filename": "84.png",
+                "TP": "132",
+                "FP": "87",
+                "FN": "127",
+                "TN": "65190",
+                "Dice": "0.5523",
+                "Precision": "0.6027",
+                "Recall": "0.5097"
+            },
+            {
+                "filename": "40.png",
+                "TP": "58",
+                "FP": "81",
+                "FN": "128",
+                "TN": "65269",
+                "Dice": "0.3569",
+                "Precision": "0.4173",
+                "Recall": "0.3118"
+            },
+            {
+                "filename": "155.png",
+                "TP": "90",
+                "FP": "75",
+                "FN": "0",
+                "TN": "65371",
+                "Dice": "0.7059",
+                "Precision": "0.5455",
+                "Recall": "1.0"
+            },
+            {
+                "filename": "116.png",
+                "TP": "154",
+                "FP": "69",
+                "FN": "1108",
+                "TN": "64205",
+                "Dice": "0.2074",
+                "Precision": "0.6906",
+                "Recall": "0.122"
+            },
+            {
+                "filename": "60.png",
+                "TP": "155",
+                "FP": "56",
+                "FN": "303",
+                "TN": "65022",
+                "Dice": "0.4634",
+                "Precision": "0.7346",
+                "Recall": "0.3384"
+            },
+            {
+                "filename": "126.png",
+                "TP": "400",
+                "FP": "34",
+                "FN": "348",
+                "TN": "64754",
+                "Dice": "0.6768",
+                "Precision": "0.9217",
+                "Recall": "0.5348"
+            },
+            {
+                "filename": "112.png",
+                "TP": "266",
+                "FP": "31",
+                "FN": "1689",
+                "TN": "63550",
+                "Dice": "0.2362",
+                "Precision": "0.8956",
+                "Recall": "0.1361"
+            },
+            {
+                "filename": "79.png",
+                "TP": "408",
+                "FP": "19",
+                "FN": "150",
+                "TN": "64959",
+                "Dice": "0.8284",
+                "Precision": "0.9555",
+                "Recall": "0.7312"
+            },
+            {
+                "filename": "110.png",
+                "TP": "135",
+                "FP": "17",
+                "FN": "397",
+                "TN": "64987",
+                "Dice": "0.3947",
+                "Precision": "0.8882",
+                "Recall": "0.2538"
+            },
+            {
+                "filename": "3.png",
+                "TP": "347",
+                "FP": "14",
+                "FN": "765",
+                "TN": "64410",
+                "Dice": "0.4711",
+                "Precision": "0.9612",
+                "Recall": "0.3121"
+            },
+            {
+                "filename": "187.png",
+                "TP": "375",
+                "FP": "12",
+                "FN": "474",
+                "TN": "64675",
+                "Dice": "0.6068",
+                "Precision": "0.969",
+                "Recall": "0.4417"
+            },
+            {
+                "filename": "46.png",
+                "TP": "0",
+                "FP": "9",
+                "FN": "179",
+                "TN": "65348",
+                "Dice": "0.0",
+                "Precision": "0.0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "119.png",
+                "TP": "259",
+                "FP": "5",
+                "FN": "155",
+                "TN": "65117",
+                "Dice": "0.764",
+                "Precision": "0.9811",
+                "Recall": "0.6256"
+            },
+            {
+                "filename": "146.png",
+                "TP": "0",
+                "FP": "5",
+                "FN": "447",
+                "TN": "65084",
+                "Dice": "0.0",
+                "Precision": "0.0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "180.png",
+                "TP": "0",
+                "FP": "4",
+                "FN": "920",
+                "TN": "64612",
+                "Dice": "0.0",
+                "Precision": "0.0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "64.png",
+                "TP": "195",
+                "FP": "1",
+                "FN": "1292",
+                "TN": "64048",
+                "Dice": "0.2317",
+                "Precision": "0.9949",
+                "Recall": "0.1311"
+            },
+            {
+                "filename": "129.png",
+                "TP": "0",
+                "FP": "0",
+                "FN": "103",
+                "TN": "65433",
+                "Dice": "0.0",
+                "Precision": "0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "172.png",
+                "TP": "0",
+                "FP": "0",
+                "FN": "389",
+                "TN": "65147",
+                "Dice": "0.0",
+                "Precision": "0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "177.png",
+                "TP": "0",
+                "FP": "0",
+                "FN": "507",
+                "TN": "65029",
+                "Dice": "0.0",
+                "Precision": "0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "191.png",
+                "TP": "0",
+                "FP": "0",
+                "FN": "222",
+                "TN": "65314",
+                "Dice": "0.0",
+                "Precision": "0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "198.png",
+                "TP": "0",
+                "FP": "0",
+                "FN": "197",
+                "TN": "65339",
+                "Dice": "0.0",
+                "Precision": "0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "199.png",
+                "TP": "0",
+                "FP": "0",
+                "FN": "144",
+                "TN": "65392",
+                "Dice": "0.0",
+                "Precision": "0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "44.png",
+                "TP": "0",
+                "FP": "0",
+                "FN": "651",
+                "TN": "64885",
+                "Dice": "0.0",
+                "Precision": "0",
+                "Recall": "0.0"
+            },
+            {
+                "filename": "9.png",
+                "TP": "0",
+                "FP": "0",
+                "FN": "438",
+                "TN": "65098",
+                "Dice": "0.0",
+                "Precision": "0",
+                "Recall": "0.0"
+            }
+        ],
+        "note": "This section contains the available per-image error analysis. It is not a substitute for a complete independent test-set evaluation."
+    },
+    "checkpoints": [
+        {
+            "filename": "syntax_best.pth",
+            "available": true,
+            "size_mb": 22.33
+        },
+        {
+            "filename": "stenosis_best.pth",
+            "available": true,
+            "size_mb": 22.33
+        },
+        {
+            "filename": "stenosis_latest_best.pth",
+            "available": true,
+            "size_mb": 22.33
+        },
+        {
+            "filename": "stenosis_baseline_epoch9.pth",
+            "available": true,
+            "size_mb": 22.33
+        },
+        {
+            "filename": "stenosis_300_baseline.pth",
+            "available": true,
+            "size_mb": 22.33
+        }
+    ],
+    "visualizations": [
+        {
+            "name": "Syntax ground-truth mask validation",
+            "filename": "syntax_mask_validation.png",
+            "available": true
+        },
+        {
+            "name": "Stenosis mask validation",
+            "filename": "stenosis_mask_validation.png",
+            "available": true
+        },
+        {
+            "name": "Stenosis predictions",
+            "filename": "stenosis_predictions.png",
+            "available": true
+        },
+        {
+            "name": "Stenosis prediction overlays",
+            "filename": "stenosis_overlays.png",
+            "available": true
+        },
+        {
+            "name": "Stenosis error samples",
+            "filename": "stenosis_error_samples.png",
+            "available": true
+        }
+    ],
+    "limitations": [
+        "The project is a research prototype, not a clinically validated diagnostic system.",
+        "Syntax validation performance is currently very low.",
+        "Stenosis error-analysis records are reported separately from overall evaluation metrics.",
+        "No clinical severity grading is claimed in this report."
+    ]
+}
