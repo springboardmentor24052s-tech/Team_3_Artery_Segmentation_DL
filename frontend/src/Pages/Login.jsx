@@ -1,6 +1,6 @@
 
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   Activity,
   ArrowRight,
@@ -14,6 +14,7 @@ import { apiGet, apiPost } from '../Services/api'
 
 export default function Login() {
   const navigate = useNavigate()
+  const location = useLocation()
 
   const [email, setEmail] = useState(
     localStorage.getItem('remember_email') || ''
@@ -93,6 +94,12 @@ export default function Login() {
         <p className="login-subtitle">
           Sign in to access your artery imaging workspace.
         </p>
+
+        {location.state?.registrationSuccess && (
+          <div className="login-success" role="status">
+            Registration successful. Sign in with your new account.
+          </div>
+        )}
 
         <form onSubmit={handleLogin}>
 
@@ -194,6 +201,10 @@ export default function Login() {
           </button>
 
         </form>
+
+        <p className="auth-switch">
+          New to the workspace? <Link to="/register">Create an account</Link>
+        </p>
 
         <div className="login-security">
           <ShieldCheck size={16} />

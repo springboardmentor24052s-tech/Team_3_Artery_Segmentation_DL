@@ -2,7 +2,7 @@
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -24,6 +24,7 @@ def public_user(user: User) -> dict:
     return {
         "id": user.id,
         "email": user.email,
+        "username": user.username,
         "full_name": user.full_name,
         "role": user.role,
         "is_active": user.is_active,
@@ -36,19 +37,36 @@ def register(
     db: Session = Depends(get_db),
 ):
     email = str(data.email).lower()
+    username = data.username.lower()
 
-    existing_user = db.scalar(
-        select(User).where(User.email == email)
-    )
+    try:
+        existing_email = db.scalar(
+            select(User).where(func.lower(User.email) == email)
+        )
+        existing_username = db.scalar(
+            select(User).where(User.username == username)
+        )
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Could not register user",
+        ) from exc
 
-    if existing_user:
+    if existing_email:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Email is already registered",
         )
+    if existing_username:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Username is already taken",
+        )
 
     user = User(
         email=email,
+        username=username,
         password_hash=hash_password(data.password),
         full_name=data.full_name,
         role="medical_researcher",
@@ -65,7 +83,7 @@ def register(
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Email is already registered",
+            detail="Email or username is already registered",
         ) from exc
     except SQLAlchemyError as exc:
         db.rollback()
@@ -74,7 +92,10 @@ def register(
             detail="Could not register user",
         ) from exc
 
-    return public_user(user)
+    return {
+        **public_user(user),
+        "message": "Registration successful. Please sign in.",
+    }
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -85,7 +106,7 @@ def login(
     email = str(data.email).lower()
 
     user = db.scalar(
-        select(User).where(User.email == email)
+        select(User).where(func.lower(User.email) == email)
     )
 
     if not user or not verify_password(

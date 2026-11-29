@@ -13,6 +13,15 @@ function isStenosisRun(run) {
     )
 }
 
+function isSegmentationRun(run) {
+  return run.status === 'completed' &&
+    ((run.segments || []).some(
+      segment => segment.label === 'baseline_unet_artery_mask'
+    ) || (run.artifacts || []).some(
+      artifact => artifact.artifact_type === 'artery_segmentation_mask'
+    ))
+}
+
 export default function Dashboard() {
   const navigate = useNavigate()
   const [cases, setCases] = useState([])
@@ -32,9 +41,14 @@ export default function Dashboard() {
         const caseRows = await Promise.all(caseRecords.map(async record => {
           const patient = patientById.get(record.patient_id)
           const runs = await apiGet(`/cases/${encodeURIComponent(record.id)}/analysis-runs`)
-          const latest = runs.find(isStenosisRun)
-          if (latest) {
-            const findings = latest.stenosis_findings || []
+          const latestStenosis = runs.find(isStenosisRun)
+          const latestSegmentation = runs.find(isSegmentationRun)
+          const latestCompleted = runs.find(
+            run => run.status === 'completed' &&
+              (isStenosisRun(run) || isSegmentationRun(run))
+          )
+          if (latestCompleted) {
+            const findings = latestStenosis?.stenosis_findings || []
             const measured = findings.filter(finding => finding.stenosis_percentage != null)
             const worst = measured.reduce(
               (current, finding) => Number(finding.stenosis_percentage) > Number(current?.stenosis_percentage)
@@ -50,20 +64,31 @@ export default function Dashboard() {
             }, 'Unavailable')
             analysisByCase[record.id] = {
               analysis: {
-                stenosis: {
+                hasSegmentation: Boolean(latestSegmentation),
+                hasStenosis: Boolean(latestStenosis),
+                stenosis: latestStenosis ? {
                   narrowing_percentage: worst?.stenosis_percentage ?? null,
                   severity: mostSevere
-                }
-              }
+                } : null
+              },
+              latestCompleted
             }
           }
+          const hasCompletedRun = runs.some(run => run.status === 'completed')
+          const latestRunStatus = runs[0]?.status
           return {
             caseId: record.id,
             patientId: patient?.patient_code || 'Patient unavailable',
             age: patient?.age,
             gender: patient?.gender,
             riskFactors: patient?.risk_factors,
-            status: record.analysis_status === 'completed' ? 'Completed' : 'Pending'
+            status: hasCompletedRun
+              ? 'Completed'
+              : latestRunStatus === 'running'
+                ? 'In Progress'
+                : latestRunStatus === 'failed'
+                  ? 'Failed'
+                  : 'Pending'
           }
         }))
         if (active) {
@@ -118,11 +143,11 @@ export default function Dashboard() {
         <div>
           <div className="overview-live">
             <span />
-            STENOSIS DETECTION MODEL · RESEARCH OUTPUT
+            ARTERY ANALYSIS · RESEARCH OUTPUT
           </div>
-          <h2>Case-scoped stenosis analysis</h2>
+          <h2>Integrated artery analysis</h2>
           <p>
-            Upload an angiogram within a case to run the available stenosis model.             Baseline U-Net artery segmentation is available as a separate analysis workflow.
+            Run Baseline U-Net segmentation and stenosis detection independently on the same case image, then review their saved results together.
           </p>
         </div>
         <Activity size={54} className="overview-welcome-icon" />
@@ -201,15 +226,15 @@ export default function Dashboard() {
                   return (
                     <tr
                       key={item.caseId}
-                      onClick={() => navigate('/cases')}
+                      onClick={() => navigate('/artery-analysis', { state: { caseId: item.caseId } })}
                       style={{ cursor: 'pointer' }}
                     >
                       <td>
                         <strong>{item.patientId}</strong>
                         <div style={{ fontSize: '11px', color: '#64748b' }}>{item.caseId} · {item.age}y/{item.gender}</div>
                       </td>
-                      <td style={{ fontFamily: 'JetBrains Mono, monospace', fontWeight: 700, color: narrowing !== undefined ? '#38bdf8' : '#64748b' }}>
-                        {narrowing !== undefined ? `${narrowing}% (${severity})` : '—'}
+                      <td style={{ fontFamily: 'JetBrains Mono, monospace', fontWeight: 700, color: narrowing != null ? '#38bdf8' : '#64748b' }}>
+                        {narrowing != null ? `${narrowing}% (${severity})` : '—'}
                       </td>
                       <td style={{ fontSize: '12px', color: '#cbd5e1' }}>
                         {scan?.clinical_profile?.inferred_risk_profile || item.riskFactors || 'Awaiting Scan'}
@@ -238,22 +263,16 @@ export default function Dashboard() {
 
           {[
             {
-              title: '1. Patient Case & XAI Studio',
-              desc: 'Create cases, upload images, and inspect persisted stenosis results.',
+              title: '1. Patients & Cases',
+              desc: 'Create and manage patient records and imaging cases.',
               path: '/cases',
               tag: 'Milestone 1–3'
             },
             {
-              title: '2. Artery Segmentation Studio',
-              desc: 'Baseline U-Net artery segmentation is available in its separate workflow; centerlines are unavailable.',
-              path: '/segmentation',
-              tag: 'Milestone 2'
-            },
-            {
-              title: '3. Stenosis Detection',
-              desc: 'Run the available stenosis model independently and review experimental measurements.',
-              path: '/stenosis',
-              tag: 'Milestone 3'
+              title: '2. Artery Analysis',
+              desc: 'Run independent segmentation and stenosis models and review combined case results.',
+              path: '/artery-analysis',
+              tag: 'Analysis'
             },
             {
               title: '4. Quantitative Model Benchmarks',

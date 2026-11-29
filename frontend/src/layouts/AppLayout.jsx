@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
-  BrainCircuit,
   ChartNoAxesCombined,
   FileText,
   HeartPulse,
@@ -17,8 +16,7 @@ import {
 const navigation = [
   { label: 'Overview', path: '/overview', icon: LayoutDashboard },
   { label: 'Patients & Cases', path: '/cases', icon: Users },
-  { label: 'Segmentation', path: '/segmentation', icon: Activity },
-  { label: 'Stenosis Analysis', path: '/stenosis', icon: BrainCircuit },
+  { label: 'Artery Analysis', path: '/artery-analysis', icon: Activity },
   { label: 'Model Analytics', path: '/model-analytics', icon: ChartNoAxesCombined },
   { label: 'Reports', path: '/reports', icon: FileText }
 ]

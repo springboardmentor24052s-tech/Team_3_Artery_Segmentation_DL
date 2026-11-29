@@ -40,6 +40,7 @@ python-dotenv==1.2.4
 python-jose==3.5.0
 python-multipart==0.0.32
 PyYAML==6.0.3
+reportlab>=4.2,<5
 rsa==4.9.1
 scikit-image==0.26.0
 scipy==1.18.1

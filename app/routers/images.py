@@ -1,4 +1,5 @@
 import io
+import json
 import mimetypes
 import pickle
 from datetime import datetime, timezone
@@ -11,6 +12,7 @@ import torch
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from pydicom.errors import InvalidDicomError
 from PIL import Image as PILImage, UnidentifiedImageError
+from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -40,6 +42,7 @@ from app.routers.auth import get_current_user
 from app.schemas import ImageResponse
 from app.stenosis_inference import predict_stenosis
 from app.stenosis_measurement import measure_stenosis
+from app.vessel_analysis import analyze_vessel_mask
 
 router = APIRouter(prefix="/images", tags=["Image Management"])
 
@@ -108,6 +111,28 @@ def _resolve_upload_path(image: ImageRecord) -> Path:
         )
 
     return path
+
+
+def _resolve_processed_path(path: Path) -> Path:
+    processed_root = PROCESSED_DIR.resolve()
+    resolved_path = path.resolve()
+    if processed_root not in resolved_path.parents:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Processed image path is invalid",
+        )
+    return resolved_path
+
+
+def _resolve_prediction_path(relative_path: str) -> Path:
+    prediction_root = PREDICTION_DIR.resolve()
+    resolved_path = (BASE_DIR / relative_path).resolve()
+    if prediction_root not in resolved_path.parents:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Analysis artifact path is invalid",
+        )
+    return resolved_path
 
 
 def _mark_analysis_failed(
@@ -589,8 +614,6 @@ def get_image_content(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    from fastapi.responses import FileResponse
-
     image = get_accessible_image(db, image_id, current_user)
     path = _resolve_upload_path(image)
 
@@ -606,6 +629,140 @@ def get_image_content(
         media_type=media_type or "application/octet-stream",
         filename=image.original_filename,
     )
+
+
+@router.get("/{image_id}/preprocessed")
+def get_preprocessed_image(
+    image_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    image = get_accessible_image(db, image_id, current_user)
+    path = _resolve_processed_path(
+        PROCESSED_DIR / f"{image.id}_processed.png"
+    )
+    if not path.is_file():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Preprocessed image not found. Run preprocessing first.",
+        )
+
+    return FileResponse(
+        path,
+        media_type="image/png",
+        filename=f"{image.id}_processed.png",
+    )
+
+
+@router.post("/{image_id}/analysis-runs/{analysis_run_id}/vessel-analysis")
+def analyze_saved_vessel_mask(
+    image_id: str,
+    analysis_run_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    image = get_accessible_image(db, image_id, current_user)
+    run = db.get(AnalysisRun, analysis_run_id)
+    if run is None or run.image_id != image.id or run.case_id != image.case_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Segmentation run not found for this image",
+        )
+    get_accessible_case(db, run.case_id, current_user)
+    if run.status != "completed":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Vessel analysis requires a completed segmentation run",
+        )
+
+    segmentation = db.scalar(
+        select(Segment).where(
+            Segment.analysis_run_id == run.id,
+            Segment.label == "baseline_unet_artery_mask",
+        )
+    )
+    mask_artifact = db.scalar(
+        select(Artifact).where(
+            Artifact.analysis_run_id == run.id,
+            Artifact.artifact_type == "artery_segmentation_mask",
+        )
+    )
+    if segmentation is None or mask_artifact is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="The run does not contain a saved Baseline U-Net artery mask",
+        )
+
+    mask_path = _resolve_prediction_path(mask_artifact.storage_path)
+    if not mask_path.is_file():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Saved artery segmentation mask not found",
+        )
+
+    try:
+        with PILImage.open(mask_path) as saved_mask:
+            mask_pixels = np.asarray(saved_mask.convert("L"))
+        result, centerline, width_map = analyze_vessel_mask(mask_pixels)
+
+        PREDICTION_DIR.mkdir(parents=True, exist_ok=True)
+        artifacts = (
+            (
+                "artery_centerline",
+                PREDICTION_DIR / f"{run.id}_artery_centerline.png",
+                "image/png",
+            ),
+            (
+                "vessel_width_heatmap",
+                PREDICTION_DIR / f"{run.id}_vessel_width_heatmap.png",
+                "image/png",
+            ),
+            (
+                "vessel_analysis",
+                PREDICTION_DIR / f"{run.id}_vessel_analysis.json",
+                "application/json",
+            ),
+        )
+        PILImage.fromarray(centerline.astype(np.uint8) * 255).save(artifacts[0][1])
+        PILImage.fromarray(width_map, mode="RGB").save(artifacts[1][1])
+        with artifacts[2][1].open("w", encoding="utf-8") as result_file:
+            json.dump(result, result_file, ensure_ascii=True)
+
+        for artifact_type, path, mime_type in artifacts:
+            artifact = db.scalar(
+                select(Artifact).where(
+                    Artifact.analysis_run_id == run.id,
+                    Artifact.artifact_type == artifact_type,
+                )
+            )
+            if artifact is None:
+                artifact = Artifact(
+                    analysis_run_id=run.id,
+                    image_id=image.id,
+                    artifact_type=artifact_type,
+                    storage_path=path.relative_to(BASE_DIR).as_posix(),
+                    mime_type=mime_type,
+                )
+                db.add(artifact)
+            else:
+                artifact.storage_path = path.relative_to(BASE_DIR).as_posix()
+                artifact.mime_type = mime_type
+        db.commit()
+    except (OSError, SQLAlchemyError) as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Could not store vessel analysis results",
+        ) from exc
+
+    return {
+        "analysis_run_id": run.id,
+        **result,
+        "artifacts": {
+            artifact_type: path.relative_to(BASE_DIR).as_posix()
+            for artifact_type, path, _ in artifacts
+        },
+    }
 
 
 @router.post("/{image_id}/preprocess")

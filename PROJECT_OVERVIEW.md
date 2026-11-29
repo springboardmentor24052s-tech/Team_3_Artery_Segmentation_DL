@@ -38,6 +38,7 @@ those files.
 | [`app/core/`](./app/core/) | Token/password security and record permissions |
 | [`app/baseline_segmentation.py`](./app/baseline_segmentation.py) | Baseline U-Net checkpoint loading, preprocessing, inference and artifact rendering |
 | [`app/stenosis_inference.py`](./app/stenosis_inference.py), [`app/stenosis_measurement.py`](./app/stenosis_measurement.py) | Independent stenosis-mask inference and experimental pixel-based measurements |
+| [`app/vessel_analysis.py`](./app/vessel_analysis.py) | Centerline and pixel-width analysis from the saved Baseline U-Net mask |
 | [`segmentation/src/`](./segmentation/src/) | U-Net architecture, dataset loader and training scripts |
 | [`stenosis_detection/`](./stenosis_detection/) | Multi-scale stenosis model, data loader, training/inference code and checkpoint |
 | [`frontend/src/`](./frontend/src/) | Login, protected navigation, patient/case screens and analysis views |
@@ -53,13 +54,18 @@ those files.
    browser's saved session and returns the user to login.
 3. The user creates a patient and an imaging case, then uploads an image to that
    case.
-4. The user chooses either segmentation or stenosis analysis. The pipelines are
-   separate; running one does not imply or trigger the other.
-5. Analysis runs and output-file references are persisted. The UI retrieves
-   prior runs and authorized artifacts through the case/run APIs.
+4. From **Artery Analysis**, the user selects a case and an existing image or
+   uploads an angiogram. The UI preprocesses a grayscale image for stenosis,
+   runs Baseline U-Net on the original image, and requests vessel analysis from
+   the saved segmentation mask. When preprocessing succeeds, stenosis inference
+   runs independently on its normalized grayscale original-image input.
+5. Each available stage and its errors are shown separately. Successful runs
+   and their artifacts remain available even if another stage fails. The UI
+   retrieves prior runs and authorized artifacts through the case/run APIs.
 
-The standard UI routes are `/login`, `/overview`, `/cases`, `/segmentation`,
-`/stenosis`, `/model-analytics`, and `/reports`.
+The standard UI routes are `/login`, `/overview`, `/cases`, `/artery-analysis`,
+`/model-analytics`, and `/reports`. The legacy `/segmentation` and `/stenosis`
+routes redirect to `/artery-analysis`.
 
 ### Authentication and ownership
 
@@ -96,6 +102,12 @@ binary artery mask, probability map, and overlay. No per-image Dice/IoU is
 reported because an uploaded patient image has no corresponding ground-truth
 mask in this workflow.
 
+The authenticated vessel-analysis endpoint accepts the completed segmentation
+run for that image and derives a skeleton centerline and pixel-width
+measurements from its saved binary mask. It persists a centerline PNG, width
+heatmap PNG, and JSON measurements as artifacts on that same run. Widths are in
+pixels; physical calibration is not available.
+
 ### Stenosis detection
 
 Stenosis detection uses a separate `MultiScaleResidualUNet` and its own
@@ -111,10 +123,18 @@ visualization, and localization overlay. A subsequent image-intensity-profile
 routine estimates widths and narrowing in pixels when the input permits; these
 measurements are experimental and not clinically validated.
 
-The UI calls `POST /images/{image_id}/preprocess` followed by
-`POST /images/{image_id}/predict`. This route persists the stenosis findings
-and artifacts separately from Baseline U-Net segmentation runs. Stenosis
-measurements are not inferred from the artery segmentation output.
+The integrated UI calls `POST /images/{image_id}/preprocess` followed by
+`POST /images/{image_id}/predict`. The normalized grayscale input must already
+be `512 x 512`; incompatible inputs are rejected rather than resized. Stenosis
+findings and artifacts are persisted separately from Baseline U-Net
+segmentation runs. Stenosis measurements are not inferred from the artery
+segmentation output.
+
+`GET /images/{image_id}/preprocessed` returns the authenticated grayscale
+preview when available. Preprocessing, segmentation, vessel analysis, and
+stenosis errors are surfaced per stage; a stenosis failure does not invalidate
+saved segmentation results, and a segmentation failure does not block stenosis
+inference when preprocessing succeeded.
 
 ### Separate experimental API
 
@@ -126,7 +146,8 @@ and should not be treated as the integrated model API. In particular, its
 `model_type` selection changes classical Frangi-filter processing parameters;
 it does not load either integrated PyTorch checkpoint. Its centerline and width
 routes operate on a supplied mask and are not part of the authenticated
-segmentation workflow.
+workflow. The integrated vessel analysis instead uses the authenticated,
+case-checked route described above.
 
 ## Database and file storage
 
@@ -175,7 +196,7 @@ is running.
 | Patients | `POST /patients`, `GET /patients`, `GET /patients/{patient_id}`, `PATCH /patients/{patient_id}` |
 | Cases | `POST /cases`, `GET /cases`, `GET /cases/{case_id}`, `GET /patients/{patient_id}/cases` |
 | Images | `POST /images`, `GET /images?case_id={id}`, `GET /images/{image_id}`, `GET /images/{image_id}/content` |
-| Image analysis | `POST /images/{image_id}/segment`, `POST /images/{image_id}/preprocess`, `POST /images/{image_id}/predict` |
+| Image analysis | `POST /images/{image_id}/segment`, `POST /images/{image_id}/preprocess`, `GET /images/{image_id}/preprocessed`, `POST /images/{image_id}/predict`, `POST /images/{image_id}/analysis-runs/{analysis_run_id}/vessel-analysis` |
 | Saved results | `GET /cases/{case_id}/analysis-runs`, `GET /analysis-runs/{analysis_run_id}` |
 | Artifacts/reports | `GET /analysis-runs/{analysis_run_id}/artifacts/{artifact_type}`, `GET /reports/{report_id}/download` |
 
@@ -240,13 +261,14 @@ it does not train or fine-tune models at runtime.
 
 ## Tests and build
 
-The repository includes focused Baseline U-Net inference/API tests and stenosis
-integration tests in `tests/`. Run the relevant backend tests from the
-repository root, for example:
+The repository includes focused vessel-analysis, authenticated API workflow,
+Baseline U-Net, and stenosis integration tests in `tests/`. Run the relevant
+backend tests from the repository root, for example:
 
 ```powershell
-python -m unittest discover -s tests -p "test_baseline_segmentation*.py" -v
-python -m unittest discover -s tests -p "test_stenosis_model_integration.py" -v
+.venv\Scripts\python.exe -m unittest discover -s tests -p "test_vessel_analysis.py" -v
+.venv\Scripts\python.exe -m unittest discover -s tests -p "test_baseline_segmentation*.py" -v
+.venv\Scripts\python.exe -m unittest discover -s tests -p "test_stenosis_model_integration.py" -v
 ```
 
 The frontend checks are:
@@ -268,8 +290,8 @@ dataset-dependent tests.
   it is not an image-specific result metric.
 - The integrated stenosis pipeline requires `512 x 512` grayscale-normalized
   input; Baseline U-Net preserves the uploaded image dimensions.
-- Centerline extraction is present only in the separate prototype API; it is
-  not part of the authenticated case workflow.
+- Vessel centerline and widths are derived from the predicted mask and reported
+  in pixels only; they are not calibrated clinical measurements.
 - The integrated UI does not provide Grad-CAM explanations. The prototype's
   heatmap is derived from classical image-processing responses, not gradient
   attribution from either integrated PyTorch model.

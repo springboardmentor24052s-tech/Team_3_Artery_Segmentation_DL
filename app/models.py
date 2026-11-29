@@ -29,6 +29,7 @@ class User(Base):
 
     id = Column(String(36), primary_key=True, default=generate_id)
     email = Column(String(254), unique=True, nullable=False, index=True)
+    username = Column(String(32), unique=True, nullable=True, index=True)
     password_hash = Column(String(255), nullable=False)
     full_name = Column(String(150), nullable=False)
     role = Column(
