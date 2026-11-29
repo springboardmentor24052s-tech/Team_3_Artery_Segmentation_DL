@@ -3,10 +3,10 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 
 import AppLayout from './layouts/AppLayout'
 import Login from './Pages/Login'
+import Registration from './Pages/Registration'
 import Dashboard from './Pages/Dashboard'
 import Cases from './Pages/Cases'
-import Stenosis from './Pages/Stenosis'
-import Segmentation from './Pages/Segmentation'
+import ArteryAnalysis from './Pages/ArteryAnalysis'
 import ModelAnalytics from './Pages/ModelAnalytics'
 import Reports from './Pages/Reports'
 
@@ -32,6 +32,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Registration />} />
 
       <Route element={<ProtectedLayout />}>
         <Route path="/" element={<Navigate to="/overview" replace />} />
@@ -40,8 +41,9 @@ export default function App() {
         <Route path="/dashboard" element={<Navigate to="/overview" replace />} />
 
         <Route path="/cases" element={<Cases />} />
-        <Route path="/segmentation" element={<Segmentation />} />
-        <Route path="/stenosis" element={<Stenosis />} />
+        <Route path="/artery-analysis" element={<ArteryAnalysis />} />
+        <Route path="/segmentation" element={<Navigate to="/artery-analysis" replace />} />
+        <Route path="/stenosis" element={<Navigate to="/artery-analysis" replace />} />
 
         <Route path="/model-analytics" element={<ModelAnalytics />} />
         <Route path="/analytics" element={<Navigate to="/model-analytics" replace />} />

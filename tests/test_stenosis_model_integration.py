@@ -10,6 +10,16 @@ from app.stenosis_measurement import measure_stenosis
 
 
 class StenosisModelIntegrationTests(unittest.TestCase):
+    def test_inference_rejects_non_512_images_without_resizing(self):
+        image_id = f"shape_test_{uuid.uuid4().hex}"
+        normalized_path = BASE_DIR / "processed" / f"{image_id}_normalized.npy"
+        try:
+            np.save(normalized_path, np.zeros((511, 512), dtype=np.float32))
+            with self.assertRaisesRegex(ValueError, "512 x 512"):
+                predict_stenosis(image_id, device="cpu")
+        finally:
+            normalized_path.unlink(missing_ok=True)
+
     def test_checkpoint_loads_strictly_on_cpu(self):
         model = load_stenosis_model(device="cpu")
 

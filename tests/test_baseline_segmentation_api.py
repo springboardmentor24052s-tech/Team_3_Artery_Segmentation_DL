@@ -66,6 +66,7 @@ class BaselineSegmentationApiTests(unittest.TestCase):
             "/auth/register",
             json={
                 "email": email,
+                "username": f"test-{email.split('@')[0]}"[:32],
                 "password": "valid-test-password",
                 "full_name": "Segmentation Test",
             },
@@ -147,6 +148,19 @@ class BaselineSegmentationApiTests(unittest.TestCase):
         self.assertGreater(prediction["mask_pixel_count"], 0)
         run_id = prediction["analysis_run_id"]
 
+        vessel_response = self.client.post(
+            f"/images/{image_id}/analysis-runs/{run_id}/vessel-analysis",
+            headers=owner_headers,
+        )
+        self.assertEqual(vessel_response.status_code, 200, vessel_response.text)
+        vessel_result = vessel_response.json()
+        self.assertEqual(vessel_result["status"], "completed")
+        self.assertTrue(vessel_result["measurement_available"])
+        self.assertEqual(vessel_result["measurement_unit"], "pixels")
+        self.created_paths.extend(
+            BASE_DIR / path for path in vessel_result["artifacts"].values()
+        )
+
         runs_response = self.client.get(
             f"/cases/{case_id}/analysis-runs",
             headers=owner_headers,
@@ -165,6 +179,9 @@ class BaselineSegmentationApiTests(unittest.TestCase):
                 "artery_segmentation_mask",
                 "artery_probability_map",
                 "artery_segmentation_overlay",
+                "artery_centerline",
+                "vessel_width_heatmap",
+                "vessel_analysis",
             },
         )
         self.created_paths.extend(
@@ -198,6 +215,43 @@ class BaselineSegmentationApiTests(unittest.TestCase):
             BASE_DIR / preprocessing_response.json()[key]
             for key in ("processed_path", "normalized_array_path")
         )
+        vessel_json_response = self.client.get(
+            f"/analysis-runs/{run_id}/artifacts/vessel_analysis",
+            headers=owner_headers,
+        )
+        self.assertEqual(vessel_json_response.status_code, 200)
+        self.assertEqual(vessel_json_response.json()["status"], "completed")
+
+        preview_response = self.client.get(
+            f"/images/{image_id}/preprocessed",
+            headers=owner_headers,
+        )
+        self.assertEqual(preview_response.status_code, 200)
+        with PILImage.open(io.BytesIO(preview_response.content)) as preview:
+            self.assertEqual(preview.size, (512, 512))
+
+        with patch(
+            "app.routers.images.predict_stenosis",
+            side_effect=ValueError("test stenosis failure"),
+        ):
+            failed_stenosis = self.client.post(
+                f"/images/{image_id}/predict",
+                headers=owner_headers,
+            )
+        self.assertEqual(failed_stenosis.status_code, 400)
+        segmentation_after_stenosis_failure = self.client.get(
+            f"/analysis-runs/{run_id}",
+            headers=owner_headers,
+        ).json()
+        self.assertEqual(segmentation_after_stenosis_failure["status"], "completed")
+        self.assertIn(
+            "artery_centerline",
+            {
+                artifact["artifact_type"]
+                for artifact in segmentation_after_stenosis_failure["artifacts"]
+            },
+        )
+
         stenosis_response = self.client.post(
             f"/images/{image_id}/predict",
             headers=owner_headers,
@@ -235,6 +289,21 @@ class BaselineSegmentationApiTests(unittest.TestCase):
             headers=other_headers,
         )
         self.assertEqual(forbidden.status_code, 403)
+        forbidden_preview = self.client.get(
+            f"/images/{image_id}/preprocessed",
+            headers=other_headers,
+        )
+        self.assertEqual(forbidden_preview.status_code, 403)
+        forbidden_vessel_json = self.client.get(
+            f"/analysis-runs/{run_id}/artifacts/vessel_analysis",
+            headers=other_headers,
+        )
+        self.assertEqual(forbidden_vessel_json.status_code, 403)
+        forbidden_vessel_analysis = self.client.post(
+            f"/images/{image_id}/analysis-runs/{run_id}/vessel-analysis",
+            headers=other_headers,
+        )
+        self.assertEqual(forbidden_vessel_analysis.status_code, 403)
 
         invalid_upload = self.client.post(
             "/images",

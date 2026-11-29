@@ -9,7 +9,7 @@ from torch.utils.data import Dataset
 from PIL import Image, ImageDraw
 
 
-DATA_ROOT = Path("datasets/arcade/arcade/stenosis")
+DATA_ROOT = Path(r"C:\Users\Yamuna\Downloads\arcade\arcade\stenosis")
 
 # Exclude images duplicated between train and validation.
 EXCLUDED_TRAIN_IMAGES = {

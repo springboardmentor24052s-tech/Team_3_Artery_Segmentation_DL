@@ -39,7 +39,16 @@ async function request(path, options = {}) {
     const detail = typeof data === 'object' && data !== null
       ? data.detail || data.message || `Request failed (${response.status})`
       : data || `Request failed (${response.status})`
-    throw new Error(detail)
+    const message = Array.isArray(detail)
+      ? detail.map(issue => {
+          const field = Array.isArray(issue.loc) ? issue.loc.at(-1) : ''
+          return field ? `${field}: ${issue.msg}` : issue.msg
+        }).join(' ')
+      : String(detail)
+    const error = new Error(message)
+    error.status = response.status
+    error.data = data
+    throw error
   }
 
   if (options.responseType === 'blob') return response.blob()
@@ -77,15 +86,15 @@ export async function fetchImageUrl(path) {
   return URL.createObjectURL(blob)
 }
 
-export async function downloadReport(reportId) {
+export async function downloadReport(reportId, format = 'json') {
   const blob = await request(
-    `/reports/${encodeURIComponent(reportId)}/download`,
+    `/reports/${encodeURIComponent(reportId)}/export/${encodeURIComponent(format)}`,
     { responseType: 'blob' }
   )
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = `stenosis-report-${reportId}.json`
+  link.download = `artery-analysis-${reportId}.${format}`
   link.click()
-  URL.revokeObjectURL(url)
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

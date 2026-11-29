@@ -14,7 +14,11 @@ local setup, and current limitations, see [PROJECT_OVERVIEW.md](./PROJECT_OVERVI
 3. Set `DATABASE_URL` to your local PostgreSQL database:
    `postgresql+psycopg://postgres:YOUR_PASSWORD@localhost:5432/artery_stenosis_db`
 4. Set `JWT_SECRET_KEY` to a unique random value.
-5. From the repository root, start the database-integrated API with:
+5. For an existing database, review and apply
+   `scripts/migrations/001_add_usernames.sql` to add the nullable unique
+   username column. Existing users retain email-based login and do not need a
+   username backfill; new registrations require a unique username.
+6. From the repository root, start the database-integrated API with:
    `uvicorn app.main:app --reload`
 
 The canonical application is `app.main:app`. `backend.main:app` is a separate
@@ -22,7 +26,10 @@ experimental image-processing application and is not the database-integrated
 API; do not run both applications behind the same API base URL.
 
 ## Database-backed API
-- Authentication: `POST /auth/register`, `POST /auth/login`, `GET /auth/me`.
+- Authentication: `POST /auth/register` (email, username, full name, password),
+  `POST /auth/login`, `GET /auth/me`.
+- Saved report downloads: `GET /reports/{id}/export/pdf`, `/csv`, or `/json`.
+  The existing `GET /reports/{id}/download` remains a JSON compatibility route.
 - Patient records: `POST /patients`, `GET /patients`, `GET /patients/{id}`,
   and `PATCH /patients/{id}`.
 - Cases: `POST /cases`, `GET /cases`, `GET /cases/{id}`, and

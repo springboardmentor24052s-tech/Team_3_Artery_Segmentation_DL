@@ -14,7 +14,7 @@ import {
   Users
 } from 'lucide-react'
 
-import CaseDetails from './CaseDetails'
+import ArteryAnalysis from './ArteryAnalysis'
 import { apiGet, apiPost } from '../Services/api'
 
 const initialCaseData = {
@@ -26,11 +26,19 @@ const initialCaseData = {
   clinicalNotes: ''
 }
 
-const filters = ['All', 'Pending', 'In Progress', 'Completed']
+const filters = ['All', 'Pending', 'In Progress', 'Completed', 'Failed']
 
 function isStenosisRun(run) {
   return (run.artifacts || []).some(
     artifact => artifact.artifact_type === 'stenosis_mask'
+  )
+}
+
+function isSegmentationRun(run) {
+  return (run.segments || []).some(
+    segment => segment.label === 'baseline_unet_artery_mask'
+  ) || (run.artifacts || []).some(
+    artifact => artifact.artifact_type === 'artery_segmentation_mask'
   )
 }
 
@@ -44,11 +52,14 @@ async function loadWorkspaceCases() {
   const mappedCases = await Promise.all(caseRecords.map(async record => {
     const patient = patientsById.get(record.patient_id)
     const runs = await apiGet(`/cases/${encodeURIComponent(record.id)}/analysis-runs`)
-    const latestCompleted = runs.find(
+    const latestStenosis = runs.find(
       run => run.status === 'completed' && isStenosisRun(run)
     )
-    if (latestCompleted) {
-      const measurements = (latestCompleted.stenosis_findings || [])
+    const latestSegmentation = runs.find(
+      run => run.status === 'completed' && isSegmentationRun(run)
+    )
+    if (latestStenosis || latestSegmentation) {
+      const measurements = (latestStenosis?.stenosis_findings || [])
         .filter(finding => finding.stenosis_percentage != null)
       const worst = measurements.reduce(
         (current, finding) => Number(finding.stenosis_percentage) > Number(current?.stenosis_percentage)
@@ -57,15 +68,18 @@ async function loadWorkspaceCases() {
         null
       )
       analyses[record.id] = {
-        run: latestCompleted,
+        run: latestStenosis || latestSegmentation,
+        hasSegmentation: Boolean(latestSegmentation),
         analysis: {
-          stenosis: {
+          ...(latestStenosis && { stenosis: {
             narrowing_percentage: worst?.stenosis_percentage ?? null,
             severity: worst?.severity || 'Unavailable'
-          }
+          } })
         }
       }
     }
+    const hasCompletedRun = runs.some(run => run.status === 'completed')
+    const latestRunStatus = runs[0]?.status
     return {
       caseId: record.id,
       backendCaseId: record.id,
@@ -77,11 +91,13 @@ async function loadWorkspaceCases() {
       riskFactors: patient?.risk_factors,
       clinicalNotes: patient?.clinical_notes,
       modelVersion: record.model_version,
-      status: record.analysis_status === 'completed'
+      status: hasCompletedRun
         ? 'Completed'
-        : record.analysis_status === 'running'
+        : latestRunStatus === 'running'
           ? 'In Progress'
-          : 'Pending',
+          : latestRunStatus === 'failed'
+            ? 'Failed'
+            : 'Pending',
       createdAt: record.scan_date
     }
   }))
@@ -136,7 +152,8 @@ function Cases() {
     All: cases.length,
     Pending: cases.filter(item => item.status === 'Pending').length,
     'In Progress': cases.filter(item => item.status === 'In Progress').length,
-    Completed: cases.filter(item => item.status === 'Completed').length
+    Completed: cases.filter(item => item.status === 'Completed').length,
+    Failed: cases.filter(item => item.status === 'Failed').length
   }), [cases])
 
   const filteredCases = useMemo(() => {
@@ -259,7 +276,8 @@ function Cases() {
 
   if (selectedCase) {
     return (
-      <CaseDetails
+      <ArteryAnalysis
+        initialCaseId={selectedCase.backendCaseId || selectedCase.caseId}
         caseData={selectedCase}
         onBack={closeCaseDetails}
       />
@@ -274,7 +292,7 @@ function Cases() {
           <span className="eyebrow">PATIENT WORKSPACE</span>
           <h1>Patients & Cases</h1>
           <p>
-            Create patient and case records, then upload an angiogram for stenosis analysis.
+            Create patient and case records, then upload or select an angiogram for artery analysis.
           </p>
         </div>
 
@@ -458,12 +476,14 @@ function Cases() {
 
                       <div>
                         <span>Scan Finding</span>
-                        {hasSavedScan ? (
+                        {derivedNarrowing != null ? (
                           <strong style={{ color: '#38bdf8', fontFamily: 'JetBrains Mono, monospace' }}>
                             {derivedNarrowing}% ({derivedSeverity})
                           </strong>
+                        ) : record?.hasSegmentation ? (
+                          <strong style={{ color: '#38bdf8' }}>Segmentation saved</strong>
                         ) : (
-                          <strong style={{ color: '#64748b' }}>Not scanned yet</strong>
+                          <strong style={{ color: '#64748b' }}>{hasSavedScan ? 'Measurement unavailable' : 'Not analyzed yet'}</strong>
                         )}
                       </div>
 

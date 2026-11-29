@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Activity, Info } from 'lucide-react'
+import { Activity } from 'lucide-react'
 
 import CaseDetails from './CaseDetails'
 import { apiGet } from '../Services/api'
@@ -78,10 +78,6 @@ export default function Stenosis() {
             ))}
           </div>
         )}
-        <div style={{ marginTop: '16px', color: '#fcd34d', fontSize: '12px', display: 'flex', gap: '8px' }}>
-          <Info size={16} />
-          <span>Baseline U-Net artery segmentation is available in the separate Segmentation workspace. Centerlines and Grad-CAM explanations are not part of this stenosis workflow.</span>
-        </div>
       </div>
     </div>
   )
