@@ -113,7 +113,7 @@ U-Net consists of:
 ```text
 Team_3_Artery_Segmentation_DL/
 │
-├── app/                         # Mentor's existing application
+├── app/                         
 │
 ├── artery_segmentation/
 │   ├── __init__.py
