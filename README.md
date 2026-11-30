@@ -1,132 +1,374 @@
-Artery Segmentation and Stenosis Detection Using Deep Learning
-A research prototype for segmenting artery structures and stenosis regions in X-ray angiography images using a U-Net-based semantic segmentation model and the ARCADE dataset.
-Project scope
-This project contains two separate segmentation tasks:
-- Syntax segmentation: multiclass segmentation of artery segments. The model uses 26 output classes: background (0) and artery categories (1–25).
-- Stenosis segmentation: binary segmentation of stenosis regions. The model uses 2 output classes: background (0) and stenosis (1).
-The tasks use separate datasets, masks, model outputs, and checkpoints. Their category labels must not be mixed.
-Technology
-- Python
-- PyTorch
-- U-Net
-- NumPy
-- OpenCV
-- Pillow
-- Matplotlib
-- ReportLab
-Repository structure
-Team_3_Artery_Segmentation_DL/
-├── artery_segmentation/
-│   ├── data/                 # ARCADE PyTorch dataset loader
-│   ├── export/               # PDF, CSV and JSON report export
-│   ├── models/               # U-Net architecture
-│   ├── preprocessing/        # Image preprocessing and dataset utilities
-│   ├── segmentation/         # Segmentation-related components
-│   └── training/             # Training loop, losses and metrics
-├── dataset/
-│   └── arcade/               # Local ARCADE dataset (not included in Git)
-├── outputs/
-│   ├── checkpoints/          # Locally generated model checkpoints (not included in Git)
-│   ├── masks/                # Generated segmentation masks (not included in Git)
-│   ├── predictions/
-│   ├── reports/              # Evaluation and exported reports
-│   └── visualizations/
-├── tests/                    # Dataset, training, evaluation and visualization scripts
-├── requirements.txt
-└── README.md
-The exact contents of outputs/ depend on which scripts have been run.
-Dataset setup
-This project uses the ARCADE (Artery Challenge) dataset. Obtain the dataset from its authorized source and make sure its use complies with the dataset's license and terms. The dataset is not included in this repository.
+# Artery Segmentation and Stenosis Detection Using Advanced Deep Learning
 
-Arrange the downloaded files in this structure:
-dataset/arcade/
+## 1. Project Overview
+
+Artery Segmentation and Stenosis Detection Using Advanced Deep Learning is a medical image processing project designed to analyze coronary angiography images using deep learning techniques.
+
+The project focuses on two major tasks:
+
+- **Artery Segmentation:** Identifying and segmenting artery structures from angiography images.
+- **Stenosis Detection:** Identifying regions associated with arterial narrowing (stenosis).
+
+A U-Net-based convolutional neural network is implemented as the baseline segmentation architecture.
+
+The project uses the ARCADE (Automatic Region-based Coronary Artery Disease diagnostics using X-ray Angiography) dataset.
+
+## 2. Project Objectives
+
+- Understand and preprocess coronary angiography images.
+- Prepare segmentation masks from COCO-format annotations.
+- Develop a U-Net-based segmentation model.
+- Perform artery syntax segmentation and stenosis segmentation.
+- Evaluate segmentation performance using Dice Score, IoU, Precision, and Recall.
+- Analyze model predictions and errors.
+- Generate final results in CSV, JSON, and PDF formats.
+
+## 3. Technologies Used
+
+| Technology | Purpose |
+|---|---|
+| Python | Core programming language |
+| PyTorch | Deep learning framework |
+| U-Net | Image segmentation architecture |
+| NumPy | Numerical operations |
+| OpenCV | Image processing |
+| Pillow | Image loading and manipulation |
+| Pandas | Data analysis and result handling |
+| Matplotlib | Visualization |
+| Scikit-learn | Evaluation utilities |
+| Scikit-image | Image processing |
+| pycocotools | COCO annotation handling |
+| ReportLab | PDF report generation |
+
+## 4. Dataset Description
+
+The project uses the ARCADE coronary angiography dataset.
+
+The dataset contains angiography images and corresponding COCO-format annotations.
+
+### Dataset Tasks
+
+**Syntax Segmentation**
+
+Identifies artery segments using multiple categories.
+
+**Stenosis Segmentation**
+
+Identifies regions annotated as stenosis.
+
+### Dataset Structure
+
+The expected dataset directory structure is:
+
+```text
+dataset/
+└── arcade/
+    ├── syntax/
+    │   ├── train/
+    │   │   ├── images/
+    │   │   └── annotations/
+    │   ├── val/
+    │   │   ├── images/
+    │   │   └── annotations/
+    │   └── test/
+    │       ├── images/
+    │       └── annotations/
+    │
+    └── stenosis/
+        ├── train/
+        │   ├── images/
+        │   └── annotations/
+        ├── val/
+        │   ├── images/
+        │   └── annotations/
+        └── test/
+            ├── images/
+            └── annotations/
+```
+
+**Note:** The dataset is not included in this GitHub repository because of its size. Download the dataset separately and place it in the expected directory structure.
+
+## 5. Project Architecture
+
+The project uses a U-Net architecture for semantic image segmentation.
+
+U-Net consists of:
+
+- Encoder: Extracts image features through convolution and downsampling.
+- Bottleneck: Captures deeper image representations.
+- Decoder: Reconstructs spatial information through upsampling.
+- Skip Connections: Combine encoder and decoder features to preserve spatial details.
+- Output Layer: Generates pixel-level segmentation predictions.
+
+### Model Configuration
+
+- Input channels: 1 (grayscale images)
+- Architecture: U-Net
+- Base channels: Configurable
+- Syntax segmentation: 26 output classes
+- Stenosis segmentation: 2 output classes
+
+## 6. Project Directory Structure
+
+```text
+Team_3_Artery_Segmentation_DL/
+│
+├── app/                         # Mentor's existing application
+│
+├── artery_segmentation/
+│   ├── __init__.py
+│   │
+│   ├── data/
+│   │   ├── __init__.py
+│   │   └── arcade_dataset.py
+│   │
+│   ├── export/
+│   │   ├── __init__.py
+│   │   └── export_results.py
+│   │
+│   ├── models/
+│   │   ├── __init__.py
+│   │   └── unet.py
+│   │
+│   ├── preprocessing/
+│   │   ├── __init__.py
+│   │   ├── dataset_loader.py
+│   │   └── preprocessing.py
+│   │
+│   ├── segmentation/
+│   │   └── __init__.py
+│   │
+│   └── training/
+│       ├── __init__.py
+│       ├── train.py
+│       ├── losses.py
+│       └── metrics.py
+│
+├── tests/
+│   ├── test_unet.py
+│   ├── test_metrics.py
+│   ├── test_training_loss.py
+│   └── ...
+│
+├── outputs/
+│   └── reports/
+│       ├── final_results.csv
+│       ├── final_results.json
+│       └── final_project_report.pdf
+│
+├── README.md
+├── requirements.txt
+└── .gitignore
+```
+
+## 7. Data Preprocessing
+
+The preprocessing workflow includes:
+
+1. Loading angiography images.
+2. Reading COCO-format annotations.
+3. Extracting image and annotation information.
+4. Converting polygon annotations into segmentation masks.
+5. Preparing images and masks for model training.
+6. Resizing images and masks to the required input dimensions.
+7. Normalizing image data.
+
+Generated segmentation masks are stored under:
+
+```text
+outputs/masks/arcade/
 ├── syntax/
 │   ├── train/
-│   │   ├── images/
-│   │   └── annotations/
 │   ├── val/
-│   │   ├── images/
-│   │   └── annotations/
 │   └── test/
-│       ├── images/
-│       └── annotations/
+│
 └── stenosis/
     ├── train/
-    │   ├── images/
-    │   └── annotations/
     ├── val/
-    │   ├── images/
-    │   └── annotations/
     └── test/
-        ├── images/
-        └── annotations/
-The annotation folders contain the corresponding COCO-format annotation JSON files. Use the project's mask-conversion script to create the training masks. The generated masks are expected under:
-outputs/masks/arcade/{syntax,stenosis}/{train,val,test}/
-Do not commit the dataset or generated masks unless your mentor specifically requests them and their redistribution is permitted.
-Setup
-Open PowerShell in the project directory.
-1. Create and activate a virtual environment
+```
+
+Generated masks are excluded from Git because they can be recreated from the original dataset and annotations.
+
+## 8. Model Training
+
+The project implements a U-Net-based segmentation model using PyTorch.
+
+### Syntax Segmentation
+
+```powershell
+python -m artery_segmentation.training.train --task syntax --epochs 5 --batch-size 2 --max-samples 100 --base-channels 16
+```
+
+### Stenosis Segmentation
+
+```powershell
+python -m artery_segmentation.training.train --task stenosis --epochs 10 --batch-size 2 --max-samples 300 --base-channels 16
+```
+
+Training parameters can be modified according to available computational resources.
+
+**Note:** The dataset and trained checkpoints are not included in this repository. Training commands require the dataset to be downloaded and prepared first.
+
+## 9. Model Evaluation
+
+The segmentation model is evaluated using the following metrics:
+
+- **Dice Score:** Measures the overlap between predicted and ground-truth segmentation masks.
+- **Intersection over Union (IoU):** Measures the intersection divided by the union of predicted and actual regions.
+- **Precision:** Measures the proportion of predicted positive pixels that are correct.
+- **Recall:** Measures the proportion of actual positive pixels correctly identified.
+
+Evaluation scripts are available in the `tests/` directory.
+
+## 10. Visualization and Result Analysis
+
+The project includes visualization and analysis scripts for examining segmentation outputs and model behavior.
+
+These scripts support:
+
+- Visual inspection of segmentation predictions.
+- Comparison of predicted masks with ground-truth masks.
+- Stenosis prediction visualization.
+- Stenosis error analysis.
+- Threshold comparison.
+- Analysis of segmentation performance.
+
+Visualization and analysis scripts include:
+
+```text
+tests/
+├── evaluate_syntax.py
+├── evaluate_stenosis.py
+├── evaluate_stenosis_test.py
+├── compare_stenosis_thresholds.py
+├── analyze_stenosis_errors.py
+├── visualize_stenosis_errors.py
+├── visualize_stenosis_overlays.py
+└── visualize_stenosis_predictions.py
+```
+
+Generated visualizations should be stored in the appropriate output directories when the corresponding scripts are executed.
+
+## 11. Report Generation and Export
+
+The project provides a report generation module to export experimental results.
+
+The export module generates:
+
+- `final_results.csv` – Tabular evaluation results.
+- `final_results.json` – Structured evaluation results.
+- `final_project_report.pdf` – Comprehensive project report.
+
+Run the export module using:
+
+```powershell
+python -m artery_segmentation.export.export_results
+```
+
+The generated reports are stored in:
+
+```text
+outputs/reports/
+```
+
+The PDF report includes available evaluation results, analysis, visualizations, and project limitations.
+
+## 12. Installation and Setup
+
+### Step 1: Clone the Repository
+
+```powershell
+git clone https://github.com/springboardmentor24052s-tech/Team_3_Artery_Segmentation_DL.git
+```
+
+### Step 2: Navigate to the Project Directory
+
+```powershell
+cd Team_3_Artery_Segmentation_DL
+```
+
+### Step 3: Create a Virtual Environment
+
+```powershell
 python -m venv .venv
+```
+
+### Step 4: Activate the Virtual Environment
+
+```powershell
 .\.venv\Scripts\Activate.ps1
-If PowerShell blocks activation, use Command Prompt or configure the execution policy according to your institution's guidance.
-2. Install dependencies
+```
+
+### Step 5: Install Dependencies
+
+```powershell
 python -m pip install --upgrade pip
 pip install -r requirements.txt
-Install a PyTorch build compatible with your machine from the official PyTorch installation selector if the version in requirements.txt is not suitable for your hardware.
-3. Prepare segmentation masks
-After placing the ARCADE dataset in the expected folders, run:
-python tests/convert_coco_to_masks.py
-Then validate the generated masks:
-python tests/visualize_generated_masks.py
-Training
-The training module supports the syntax and stenosis tasks. Example commands:
-python -m artery_segmentation.training.train --task syntax --epochs 5 --batch-size 2 --max-samples 100 --base-channels 16
-python -m artery_segmentation.training.train --task stenosis --epochs 10 --batch-size 2 --max-samples 300 --base-channels 16
-These are example commands, not guaranteed optimal training settings. Training time and results depend on hardware, dataset availability, and configuration. The current development environment used CPU-based training.
+```
 
-Model checkpoints are written to outputs/checkpoints/.
-Evaluation
-Run the syntax validation evaluation:
-python tests/evaluate_syntax.py
-Run the stenosis evaluation or analysis scripts available in tests/ as needed. For example:
-python tests/analyze_stenosis_errors.py
-python tests/visualize_stenosis_predictions.py
-Check the script names in tests/ before running a command if your local project version differs.
-Report generation and export
-After the required evaluation CSV files have been generated, create the final project report and exports:
-python -m artery_segmentation.export.export_results
-The export module generates:
-- outputs/reports/final_project_report.pdf
-- outputs/reports/final_results.csv
-- outputs/reports/final_results.json
-The PDF contains the project overview, available evaluation results, visual references, checkpoints information, and limitations.
-Current experimental results and limitations
-Syntax segmentation
-The current syntax checkpoint was trained for 5 epochs using a 100-sample training subset and evaluated on 200 validation images.
-Metric	Result
-Foreground Dice	0.0051
-Foreground IoU	0.0026
-Macro Dice	0.0008
-Macro IoU	0.0004
-Precision	0.0027
-Recall	0.0462
+### Step 6: Prepare the Dataset
 
+Download the ARCADE dataset separately and arrange it according to the directory structure described above.
 
-These results indicate that the current syntax model has very poor segmentation performance and is not suitable for clinical use. The model's predictions show substantial class imbalance and overprediction for some classes. The metrics are reported transparently rather than presented as a successful segmentation result.
-Stenosis analysis
-The project includes stenosis prediction visualizations and a per-image error-analysis CSV for 200 validation images. The error-analysis CSV is not, by itself, a complete independent test-set evaluation. Do not interpret it as proof of clinical accuracy.
-General limitations
-- This is an academic research prototype, not a medical device.
-- Predictions must not be used for diagnosis, treatment decisions, or clinical decision-making.
-- Results depend on the dataset, preprocessing, training subset, model configuration, and hardware.
-- The current syntax segmentation performance is very low.
-- Clinical validation, external dataset testing, and expert review have not been established.
-- The current project does not provide clinically validated stenosis severity grading.
-Reproducibility notes
-- Keep the syntax and stenosis tasks separate.
-- Preserve the original ARCADE category IDs when converting syntax annotations.
-- Use nearest-neighbor interpolation when resizing categorical masks.
-- Keep the dataset and model checkpoints in the local project environment unless repository maintainers approve storing them in Git or Git LFS.
-- Record any changes to training parameters and evaluation thresholds when reporting results.
-Academic use
-This repository is intended for learning and academic project development. Cite the ARCADE dataset and any third-party tools or resources according to their respective terms.
+### Step 7: Run the Project
+
+Use the training and export commands provided in the respective sections.
+
+## 13. Testing
+
+The following tests were executed successfully in the development environment:
+
+```powershell
+python -m compileall -q artery_segmentation tests
+python tests/test_unet.py
+python tests/test_training_loss.py
+python tests/test_metrics.py
+```
+
+These tests verify:
+
+- Python source compilation.
+- U-Net model output dimensions.
+- Syntax and stenosis loss calculations.
+- Segmentation metric calculations.
+
+Dataset-dependent tests require the original ARCADE dataset.
+
+## 14. Current Limitations
+
+- Syntax segmentation performance remains limited and requires further improvement.
+- Stenosis segmentation results require additional validation on an independent test dataset.
+- Stenosis severity grading has not been implemented.
+- The project does not yet provide a complete clinical diagnostic system.
+- Dataset files and trained model checkpoints are not included in the repository.
+- Results should be treated as research outputs, not clinical diagnoses.
+
+## 15. Future Enhancements
+
+Possible future improvements include:
+
+- Improving segmentation accuracy through advanced architectures.
+- Handling class imbalance in syntax segmentation.
+- Hyperparameter optimization.
+- More extensive independent test-set evaluation.
+- Stenosis severity assessment.
+- Explainable AI techniques.
+- Integration with a complete application interface.
+
+## 16. Conclusion
+
+This project establishes a deep learning workflow for coronary artery syntax segmentation and stenosis detection using angiography images.
+
+It covers dataset exploration, preprocessing, annotation conversion, U-Net implementation, model training, evaluation, visualization, error analysis, and final report generation.
+
+The implementation provides a foundation for further research and improvement in automated coronary angiography analysis.
+
+---
+
+**Project:** Artery Segmentation and Stenosis Detection Using Advanced Deep Learning  
+**Dataset:** ARCADE  
+**Framework:** PyTorch  
+**Architecture:** U-Net  
+**Language:** Python  
+**Internship:** Infosys Springboard Virtual Internship 7.0
