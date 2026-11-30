@@ -12,6 +12,7 @@ from sqlalchemy import (
     ForeignKey,
     Numeric,
     Text,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -32,10 +33,16 @@ class User(Base):
     username = Column(String(32), unique=True, nullable=True, index=True)
     password_hash = Column(String(255), nullable=False)
     full_name = Column(String(150), nullable=False)
+    requested_role = Column(String(50))
     role = Column(
         String(50),
         nullable=False,
         server_default=text("'medical_researcher'")
+    )
+    account_status = Column(
+        String(20),
+        nullable=False,
+        server_default=text("'active'"),
     )
     is_active = Column(Boolean, nullable=False, server_default=text("TRUE"))
     created_at = Column(
@@ -99,6 +106,11 @@ class ImagingCase(Base):
         server_default=text("'pending'")
     )
     model_version = Column(String(100))
+    research_approved = Column(
+        Boolean,
+        nullable=False,
+        server_default=text("FALSE"),
+    )
     created_at = Column(
         DateTime(timezone=True),
         nullable=False,
@@ -108,6 +120,37 @@ class ImagingCase(Base):
         DateTime(timezone=True),
         nullable=False,
         server_default=text("CURRENT_TIMESTAMP")
+    )
+
+
+class CaseAccessGrant(Base):
+    __tablename__ = "case_access_grants"
+    __table_args__ = (
+        UniqueConstraint(
+            "case_id",
+            "user_id",
+            name="uq_case_access_grants_case_user",
+        ),
+    )
+
+    id = Column(String(36), primary_key=True, default=generate_id)
+    case_id = Column(
+        String(36),
+        ForeignKey("imaging_cases.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id = Column(
+        String(36),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    granted_by = Column(String(36), ForeignKey("users.id"), nullable=False)
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=text("CURRENT_TIMESTAMP"),
     )
 
 

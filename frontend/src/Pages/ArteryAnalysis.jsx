@@ -63,6 +63,14 @@ function StatusPill({ stage }) {
 
 export default function ArteryAnalysis({ initialCaseId = '', caseData, onBack }) {
   const location = useLocation()
+  const currentUser = (() => {
+    try {
+      return JSON.parse(localStorage.getItem('current_user') || 'null')
+    } catch {
+      return null
+    }
+  })()
+  const canUploadImage = ['clinician', 'admin'].includes(currentUser?.role)
   const requestedCaseId = initialCaseId ||
     location.state?.caseId ||
     new URLSearchParams(location.search).get('caseId') ||
@@ -472,7 +480,11 @@ export default function ArteryAnalysis({ initialCaseId = '', caseData, onBack })
           <Activity size={19} />
           <div>
             <h2>Select a case and angiogram</h2>
-            <p>Upload an image or choose one already associated with this case.</p>
+            <p>
+              {canUploadImage
+                ? 'Upload an image or choose one already associated with this case.'
+                : 'Choose an existing angiogram associated with this approved case.'}
+            </p>
           </div>
         </div>
         <form className="artery-controls" onSubmit={runAnalysis}>
@@ -511,15 +523,17 @@ export default function ArteryAnalysis({ initialCaseId = '', caseData, onBack })
               ))}
             </select>
           </label>
-          <label className="artery-file-control">
-            <span>Or upload a new angiogram</span>
-            <input
-              type="file"
-              accept=".png,.jpg,.jpeg,.dcm"
-              onChange={handleFileChange}
-              disabled={!caseId || processing}
-            />
-          </label>
+          {canUploadImage && (
+            <label className="artery-file-control">
+              <span>Or upload a new angiogram</span>
+              <input
+                type="file"
+                accept=".png,.jpg,.jpeg,.dcm"
+                onChange={handleFileChange}
+                disabled={!caseId || processing}
+              />
+            </label>
+          )}
           <button
             type="submit"
             className="overview-primary-btn"

@@ -14,11 +14,17 @@ local setup, and current limitations, see [PROJECT_OVERVIEW.md](./PROJECT_OVERVI
 3. Set `DATABASE_URL` to your local PostgreSQL database:
    `postgresql+psycopg://postgres:YOUR_PASSWORD@localhost:5432/artery_stenosis_db`
 4. Set `JWT_SECRET_KEY` to a unique random value.
-5. For an existing database, review and apply
-   `scripts/migrations/001_add_usernames.sql` to add the nullable unique
-   username column. Existing users retain email-based login and do not need a
-   username backfill; new registrations require a unique username.
-6. From the repository root, start the database-integrated API with:
+5. For an existing database, back it up and review/apply the additive
+   migrations in order: `scripts/migrations/001_add_usernames.sql`, then
+   `scripts/migrations/002_role_approval_and_case_access.sql`. Existing users
+   retain their active state and role; the new account status defaults to
+   `active`, and research approval defaults to `false`. For a new database,
+   skip the migrations; the initializer creates the current schema.
+6. Initialize missing tables, then securely bootstrap the first administrator:
+   `python -m scripts.init_db --bootstrap-admin`. The command prompts for
+   credentials without echoing the password; it refuses to create another
+   administrator when an active one already exists.
+7. From the repository root, start the database-integrated API with:
    `uvicorn app.main:app --reload`
 
 The canonical application is `app.main:app`. `backend.main:app` is a separate
@@ -26,14 +32,20 @@ experimental image-processing application and is not the database-integrated
 API; do not run both applications behind the same API base URL.
 
 ## Database-backed API
-- Authentication: `POST /auth/register` (email, username, full name, password),
-  `POST /auth/login`, `GET /auth/me`.
+- Authentication: `POST /auth/register` (email, username, full name, password,
+  requested role), `POST /auth/login`, `GET /auth/me`.
+- Administrator account management: `GET /auth/admin/users`,
+  `POST /auth/admin/users/{id}/approve`, `POST /auth/admin/users/{id}/reject`,
+  `PATCH /auth/admin/users/{id}/role`, `PATCH /auth/admin/users/{id}/status`,
+  and `GET /auth/admin/audit-logs`.
 - Saved report downloads: `GET /reports/{id}/export/pdf`, `/csv`, or `/json`.
   The existing `GET /reports/{id}/download` remains a JSON compatibility route.
 - Patient records: `POST /patients`, `GET /patients`, `GET /patients/{id}`,
   and `PATCH /patients/{id}`.
 - Cases: `POST /cases`, `GET /cases`, `GET /cases/{id}`, and
-  `GET /patients/{id}/cases`.
+  `GET /patients/{id}/cases`. Administrators can approve research access with
+  `PATCH /cases/{id}/research-approval`, and manage clinician assignments with
+  the `/cases/{id}/access-grants` routes.
 - Images: upload with `POST /images` using `case_id` and `file` form fields;
   list with `GET /images?case_id={id}`; retrieve metadata/content with
   `GET /images/{id}` and `GET /images/{id}/content`.
@@ -48,14 +60,18 @@ API; do not run both applications behind the same API base URL.
   preview, and model metadata use the existing analysis-run, model-version,
   segment, artifact, and report tables. Retrieve saved results through the same
   case analysis-run endpoints and authorized artifact route.
-- Patient, case, image, and analysis endpoints require a bearer token. Users
-  can access records they created; administrators can access all records.
-- `POST /analyze-scan` and its `/upload-image` compatibility alias remain
-  stateless for the existing UI. They validate and process an image but do not
-  associate it with a case or persist an analysis run. The database-backed
-  workflow is the authenticated `/images` API above. `model_type` is returned
-  as the requested value, but the compatibility endpoint still uses the
-  currently loaded team model.
+- Patient, case, image, and analysis endpoints require a bearer token.
+  Registrations remain pending until an administrator approves them.
+  Clinicians can access records they own or cases explicitly assigned to them;
+  medical researchers can access their own records and cases explicitly
+  approved for research; administrators can access all records. Data-scientist
+  accounts cannot access patient or image APIs until a verified
+  de-identification workflow is implemented.
+- `backend.main:app` prototype analysis routes require an application bearer
+  token and administrator role because they do not enforce case-level
+  permissions. Configure `CORS_ALLOWED_ORIGINS` for the intended frontend
+  origins. These routes remain stateless and do not associate scans with cases;
+  use the authenticated `/images` API for the case-backed workflow.
 
 ## Important safety notes
 - Never commit `.env` or real patient data.

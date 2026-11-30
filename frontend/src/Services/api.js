@@ -20,10 +20,17 @@ async function request(path, options = {}) {
     throw new Error('Could not connect to the API. Check that the backend is running.')
   }
 
-  if (response.status === 401 && token) {
+  const accountStatus = response.headers.get('x-account-status')
+  if (token && (response.status === 401 || accountStatus)) {
     localStorage.removeItem('access_token')
     localStorage.removeItem('current_user')
-    window.dispatchEvent(new Event('auth-expired'))
+    window.dispatchEvent(new CustomEvent('auth-expired', {
+      detail: {
+        message: accountStatus
+          ? `Your account is ${accountStatus}. Contact an administrator.`
+          : 'Your session expired. Please sign in again.'
+      }
+    }))
   }
 
   if (!response.ok) {
@@ -79,6 +86,17 @@ export function apiPost(path, body) {
     method: 'POST',
     body: body instanceof FormData ? body : JSON.stringify(body)
   })
+}
+
+export function apiPatch(path, body) {
+  return request(path, {
+    method: 'PATCH',
+    body: JSON.stringify(body)
+  })
+}
+
+export function apiDelete(path) {
+  return request(path, { method: 'DELETE' })
 }
 
 export async function fetchImageUrl(path) {

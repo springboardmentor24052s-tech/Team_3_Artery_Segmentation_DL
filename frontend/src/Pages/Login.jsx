@@ -97,7 +97,12 @@ export default function Login() {
 
         {location.state?.registrationSuccess && (
           <div className="login-success" role="status">
-            Registration successful. Sign in with your new account.
+            Registration submitted. An administrator must approve your account before you can sign in.
+          </div>
+        )}
+        {location.state?.authError && (
+          <div className="login-error" role="alert">
+            {location.state.authError}
           </div>
         )}
 

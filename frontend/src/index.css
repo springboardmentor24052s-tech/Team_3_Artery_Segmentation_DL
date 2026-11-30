@@ -736,13 +736,35 @@ body {
   border-radius: 9px;
 }
 
-.login-input-wrap input {
+.login-input-wrap input,
+.login-input-wrap select {
   border: none;
   background: transparent;
   width: 100%;
   padding: 10px 0;
   color: var(--text-primary);
   outline: none;
+  font: inherit;
+}
+
+.login-input-wrap select {
+  color-scheme: dark;
+  cursor: pointer;
+}
+
+.auth-role-note {
+  display: block;
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.page-loading {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
 }
 
 .login-submit {

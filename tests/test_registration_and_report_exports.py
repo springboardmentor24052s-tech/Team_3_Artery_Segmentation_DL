@@ -21,6 +21,7 @@ os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///:memory:")
 os.environ.setdefault("JWT_SECRET_KEY", "registration-export-test-secret-key")
 
 from app.core.security import verify_password
+from app.core.security import create_access_token
 from app.database import Base, get_db
 from app.main import app
 from app.models import (
@@ -87,8 +88,16 @@ class RegistrationAndReportExportTests(unittest.TestCase):
 
     def register_and_login(self, payload=None):
         payload = payload or self.register_payload()
+        payload.setdefault("requested_role", "clinician")
         response = self.client.post("/auth/register", json=payload)
         self.assertEqual(response.status_code, 201, response.text)
+        admin_headers = self.create_admin_headers()
+        approval = self.client.post(
+            f"/auth/admin/users/{response.json()['id']}/approve",
+            headers=admin_headers,
+            json={},
+        )
+        self.assertEqual(approval.status_code, 200, approval.text)
         login = self.client.post(
             "/auth/login",
             json={"email": payload["email"], "password": payload["password"]},
@@ -98,6 +107,23 @@ class RegistrationAndReportExportTests(unittest.TestCase):
             "Authorization": f"Bearer {login.json()['access_token']}"
         }
 
+    def create_admin_headers(self):
+        admin = User(
+            id=uuid.uuid4().hex,
+            email=f"admin-{uuid.uuid4().hex}@example.com",
+            username=f"admin-{uuid.uuid4().hex[:12]}",
+            password_hash="unused",
+            full_name="Test Administrator",
+            role="admin",
+            account_status="active",
+            is_active=True,
+        )
+        with self.session_factory() as db:
+            db.add(admin)
+            db.commit()
+        token = create_access_token(admin.id, "admin")
+        return {"Authorization": f"Bearer {token}"}
+
     def test_registration_hashes_password_and_authenticates_new_user(self):
         payload = self.register_payload(username="  Research_User  ")
         response = self.client.post("/auth/register", json=payload)
@@ -106,9 +132,11 @@ class RegistrationAndReportExportTests(unittest.TestCase):
         body = response.json()
         self.assertEqual(body["username"], "research_user")
         self.assertEqual(body["role"], "medical_researcher")
+        self.assertEqual(body["requested_role"], "medical_researcher")
+        self.assertEqual(body["account_status"], "pending")
         self.assertEqual(
             body["message"],
-            "Registration successful. Please sign in.",
+            "Registration submitted. An administrator must approve your account before sign-in.",
         )
         self.assertNotIn("password", body)
 
@@ -116,8 +144,22 @@ class RegistrationAndReportExportTests(unittest.TestCase):
             user = db.scalar(select(User).where(User.email == payload["email"]))
             self.assertIsNotNone(user)
             self.assertNotEqual(user.password_hash, payload["password"])
+            self.assertFalse(user.is_active)
             self.assertTrue(verify_password(payload["password"], user.password_hash))
 
+        pending_login = self.client.post(
+            "/auth/login",
+            json={"email": payload["email"], "password": payload["password"]},
+        )
+        self.assertEqual(pending_login.status_code, 403)
+        self.assertIn("pending", pending_login.json()["detail"].lower())
+
+        approval = self.client.post(
+            f"/auth/admin/users/{body['id']}/approve",
+            headers=self.create_admin_headers(),
+            json={},
+        )
+        self.assertEqual(approval.status_code, 200, approval.text)
         login = self.client.post(
             "/auth/login",
             json={"email": payload["email"], "password": payload["password"]},
@@ -154,7 +196,7 @@ class RegistrationAndReportExportTests(unittest.TestCase):
             ({"username": "x"}, "username"),
             ({"password": "short"}, "password"),
             ({"full_name": " "}, "full_name"),
-            ({"role": "administrator"}, "role"),
+            ({"requested_role": "admin"}, "requested_role"),
         ]
         for changes, expected_field in invalid_cases:
             with self.subTest(field=expected_field):
@@ -199,6 +241,200 @@ class RegistrationAndReportExportTests(unittest.TestCase):
                 self.assertEqual(response.json()["detail"], "Could not register user")
                 self.assertNotIn("private database detail", response.text)
                 failed_session.rollback.assert_called_once()
+
+    def test_registration_requires_admin_approval_and_admin_routes_are_restricted(self):
+        payload = self.register_payload(requested_role="data_scientist")
+        registration = self.client.post("/auth/register", json=payload)
+        self.assertEqual(registration.status_code, 201, registration.text)
+        user_id = registration.json()["id"]
+
+        pending_login = self.client.post(
+            "/auth/login",
+            json={"email": payload["email"], "password": payload["password"]},
+        )
+        self.assertEqual(pending_login.status_code, 403)
+        self.assertEqual(
+            self.client.get("/auth/admin/users").status_code,
+            401,
+        )
+
+        _, clinician_headers = self.register_and_login()
+        forbidden = self.client.get(
+            "/auth/admin/users",
+            headers=clinician_headers,
+        )
+        self.assertEqual(forbidden.status_code, 403)
+
+        admin_headers = self.create_admin_headers()
+        approved = self.client.post(
+            f"/auth/admin/users/{user_id}/approve",
+            headers=admin_headers,
+            json={},
+        )
+        self.assertEqual(approved.status_code, 200, approved.text)
+        self.assertEqual(approved.json()["role"], "data_scientist")
+        self.assertEqual(approved.json()["account_status"], "active")
+
+        login = self.client.post(
+            "/auth/login",
+            json={"email": payload["email"], "password": payload["password"]},
+        )
+        self.assertEqual(login.status_code, 200, login.text)
+        audit = self.client.get(
+            "/auth/admin/audit-logs",
+            headers=admin_headers,
+        )
+        self.assertEqual(audit.status_code, 200, audit.text)
+        self.assertIn(
+            "registration_approved",
+            [entry["action"] for entry in audit.json()],
+        )
+
+    def test_case_assignment_research_approval_and_data_scientist_restrictions(self):
+        _, owner_headers = self.register_and_login()
+        _, assigned_headers = self.register_and_login()
+        _, researcher_headers = self.register_and_login(
+            self.register_payload(requested_role="medical_researcher")
+        )
+        _, data_scientist_headers = self.register_and_login(
+            self.register_payload(requested_role="data_scientist")
+        )
+
+        patient = self.client.post(
+            "/patients",
+            headers=owner_headers,
+            json={
+                "patient_code": f"RBAC-{uuid.uuid4().hex[:12]}",
+                "age": 55,
+                "gender": "unknown",
+            },
+        )
+        self.assertEqual(patient.status_code, 201, patient.text)
+        case = self.client.post(
+            "/cases",
+            headers=owner_headers,
+            json={
+                "patient_id": patient.json()["id"],
+                "modality": "Angiography",
+                "scan_date": date.today().isoformat(),
+                "anatomical_region": "Coronary arteries",
+            },
+        )
+        self.assertEqual(case.status_code, 201, case.text)
+        case_id = case.json()["id"]
+
+        self.assertEqual(
+            self.client.get(f"/cases/{case_id}", headers=assigned_headers).status_code,
+            403,
+        )
+        assigned_user = self.client.get(
+            "/auth/me",
+            headers=assigned_headers,
+        ).json()
+        admin_headers = self.create_admin_headers()
+        grant = self.client.post(
+            f"/cases/{case_id}/access-grants",
+            headers=admin_headers,
+            json={"user_id": assigned_user["id"]},
+        )
+        self.assertEqual(grant.status_code, 201, grant.text)
+        self.assertEqual(
+            self.client.get(f"/cases/{case_id}", headers=assigned_headers).status_code,
+            200,
+        )
+
+        approval = self.client.patch(
+            f"/cases/{case_id}/research-approval",
+            headers=admin_headers,
+            json={"approved": True},
+        )
+        self.assertEqual(approval.status_code, 200, approval.text)
+        self.assertEqual(
+            self.client.get(
+                f"/patients/{patient.json()['id']}",
+                headers=researcher_headers,
+            ).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.get(
+                f"/cases/{case_id}",
+                headers=data_scientist_headers,
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get(
+                f"/patients/{patient.json()['id']}",
+                headers=data_scientist_headers,
+            ).status_code,
+            403,
+        )
+
+    def test_role_and_status_changes_take_effect_and_last_admin_is_protected(self):
+        payload = self.register_payload(requested_role="clinician")
+        registration = self.client.post("/auth/register", json=payload)
+        self.assertEqual(registration.status_code, 201, registration.text)
+        admin_a = self.create_admin_headers()
+        admin_b = self.create_admin_headers()
+        approval = self.client.post(
+            f"/auth/admin/users/{registration.json()['id']}/approve",
+            headers=admin_a,
+            json={},
+        )
+        self.assertEqual(approval.status_code, 200, approval.text)
+        login = self.client.post(
+            "/auth/login",
+            json={"email": payload["email"], "password": payload["password"]},
+        )
+        self.assertEqual(login.status_code, 200, login.text)
+        user_headers = {
+            "Authorization": f"Bearer {login.json()['access_token']}"
+        }
+        user = self.client.get("/auth/me", headers=user_headers).json()
+
+        role_update = self.client.patch(
+            f"/auth/admin/users/{user['id']}/role",
+            headers=admin_a,
+            json={"role": "data_scientist"},
+        )
+        self.assertEqual(role_update.status_code, 200, role_update.text)
+        self.assertEqual(
+            self.client.get("/patients", headers=user_headers).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get("/cases", headers=user_headers).status_code,
+            403,
+        )
+
+        user_id_a = self.client.get("/auth/me", headers=admin_a).json()["id"]
+        user_id_b = self.client.get("/auth/me", headers=admin_b).json()["id"]
+        remove_second_admin = self.client.patch(
+            f"/auth/admin/users/{user_id_b}/status",
+            headers=admin_a,
+            json={"status": "suspended"},
+        )
+        self.assertEqual(remove_second_admin.status_code, 200)
+        last_admin_change = self.client.patch(
+            f"/auth/admin/users/{user_id_a}/status",
+            headers=admin_a,
+            json={"status": "suspended"},
+        )
+        self.assertEqual(last_admin_change.status_code, 409)
+
+        suspend_user = self.client.patch(
+            f"/auth/admin/users/{user['id']}/status",
+            headers=admin_a,
+            json={"status": "suspended"},
+        )
+        self.assertEqual(suspend_user.status_code, 200, suspend_user.text)
+        inactive_profile = self.client.get("/auth/me", headers=user_headers)
+        self.assertEqual(inactive_profile.status_code, 403)
+        self.assertEqual(
+            inactive_profile.headers.get("x-account-status"),
+            "suspended",
+        )
 
     def create_saved_report(self, headers):
         unique_id = uuid.uuid4().hex

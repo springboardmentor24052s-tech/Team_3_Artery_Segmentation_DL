@@ -36,6 +36,12 @@ class FakeSession:
     def add(self, record):
         self.added.append(record)
 
+    def commit(self):
+        pass
+
+    def rollback(self):
+        pass
+
 
 class BackendIntegrationHelperTests(unittest.TestCase):
     def setUp(self):

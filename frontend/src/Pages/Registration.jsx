@@ -17,6 +17,7 @@ const initialForm = {
   full_name: '',
   username: '',
   email: '',
+  requested_role: 'medical_researcher',
   password: '',
   confirm_password: ''
 }
@@ -69,6 +70,7 @@ export default function Registration() {
         full_name: form.full_name.trim(),
         username: form.username.trim(),
         email: form.email.trim(),
+        requested_role: form.requested_role,
         password: form.password
       })
       navigate('/login', {
@@ -181,6 +183,26 @@ export default function Registration() {
               />
             </div>
             {fieldError('email')}
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="requested_role">Requested access role</label>
+            <div className="login-input-wrap">
+              <select
+                id="requested_role"
+                name="requested_role"
+                value={form.requested_role}
+                onChange={updateField}
+              >
+                <option value="medical_researcher">Medical researcher</option>
+                <option value="clinician">Clinician</option>
+                <option value="data_scientist">Data scientist</option>
+              </select>
+            </div>
+            <span className="auth-role-note">
+              Your account remains pending until an administrator approves it.
+              Data-scientist patient access is disabled until de-identification is supported.
+            </span>
           </div>
 
           <div className="form-group">

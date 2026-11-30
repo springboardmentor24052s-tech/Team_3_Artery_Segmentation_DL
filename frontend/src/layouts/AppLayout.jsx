@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, useNavigate } from 'react-router-dom'
 import {
   ChartNoAxesCombined,
   FileText,
@@ -10,10 +10,11 @@ import {
   ShieldCheck,
   Users,
   Activity,
+  UserCog,
   X
 } from 'lucide-react'
 
-const navigation = [
+const baseNavigation = [
   { label: 'Overview', path: '/overview', icon: LayoutDashboard },
   { label: 'Patients & Cases', path: '/cases', icon: Users },
   { label: 'Artery Analysis', path: '/artery-analysis', icon: Activity },
@@ -21,9 +22,23 @@ const navigation = [
   { label: 'Reports', path: '/reports', icon: FileText }
 ]
 
-export default function AppLayout() {
+export default function AppLayout({ user, children }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const navigate = useNavigate()
+  const role = user?.role
+  const navigation = role === 'data_scientist'
+    ? baseNavigation.filter(item => item.path === '/model-analytics')
+    : [
+        ...baseNavigation,
+        ...(role === 'admin'
+          ? [{ label: 'Administration', path: '/admin/users', icon: UserCog }]
+          : [])
+      ]
+  const initials = (user?.full_name || 'User')
+    .split(/\s+/)
+    .slice(0, 2)
+    .map(name => name[0])
+    .join('')
 
   const closeMobileMenu = () => {
     setMobileOpen(false)
@@ -139,14 +154,17 @@ export default function AppLayout() {
               <span>Clinical Decision Support</span>
             </div>
 
-            <div className="user-avatar" title="User profile">
-              KP
+            <div
+              className="user-avatar"
+              title={`${user?.full_name || 'User'} · ${role || 'account'}`}
+            >
+              {initials}
             </div>
           </div>
         </header>
 
         <section className="page-content">
-          <Outlet />
+          {children}
         </section>
       </main>
     </div>

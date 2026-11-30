@@ -48,8 +48,9 @@ those files.
 
 ## User and case workflow
 
-1. A user registers or signs in. Registration creates a `medical_researcher`
-   account; login returns a bearer token.
+1. A user requests an account and a non-admin role. Registration creates a
+   pending account; an administrator must approve it before login. Active
+   accounts sign in through the existing JWT authentication flow.
 2. The UI sends that token with API requests. A `401` response clears the
    browser's saved session and returns the user to login.
 3. The user creates a patient and an imaging case, then uploads an image to that
@@ -70,10 +71,20 @@ routes redirect to `/artery-analysis`.
 ### Authentication and ownership
 
 Patient, case, image, analysis-run, report, and artifact endpoints require
-authentication. Regular users can access records they created; administrators
-can access all records. Access to an image or saved output is checked through
-its associated case. The API implements these checks in
+authentication. Clinicians can access records they own or cases explicitly
+assigned by an administrator. Medical researchers can access their own records
+and cases explicitly approved for research. Administrators can access all
+records. Case assignment and research approval are separate controls and are
+audited. Data-scientist accounts are denied patient and image API access until
+a verified de-identification workflow is available. Access to an image or
+saved output is checked through its associated case. The API implements these checks in
 [`app/core/permissions.py`](./app/core/permissions.py).
+
+The administrator interface at `/admin/users` handles pending registration
+approval/rejection, role and account-status changes, case assignment,
+research-case approval, and audit-log review. The first administrator is
+created through the secure prompt in `python -m scripts.init_db
+--bootstrap-admin`; no bootstrap credentials are stored in source.
 
 ## Analysis pipelines
 
@@ -145,9 +156,12 @@ prototype API, including `/analyze-scan`, `/upload-image`,
 and should not be treated as the integrated model API. In particular, its
 `model_type` selection changes classical Frangi-filter processing parameters;
 it does not load either integrated PyTorch checkpoint. Its centerline and width
-routes operate on a supplied mask and are not part of the authenticated
-workflow. The integrated vessel analysis instead uses the authenticated,
-case-checked route described above.
+routes operate on a supplied mask and are not part of the case-backed workflow.
+The prototype analysis routes now require an application bearer token and
+administrator role because they do not enforce case-level permissions.
+Configure `CORS_ALLOWED_ORIGINS` for the expected frontend origins. The
+integrated vessel analysis instead uses the authenticated, case-checked route
+described above.
 
 ## Database and file storage
 
@@ -155,9 +169,10 @@ The main entities defined in [`app/models.py`](./app/models.py) are:
 
 | Entity | Purpose and relationships |
 | --- | --- |
-| `User` | Account, role and creator identity |
+| `User` | Account, canonical role, requested role, approval status and creator identity |
 | `Patient` | Patient record owned by its creator |
 | `ImagingCase` | Case linked to a patient and creator |
+| `CaseAccessGrant` | Clinician case assignment, including the assigning administrator |
 | `Image` | Uploaded file metadata linked to a case and uploader |
 | `ModelVersion` | Model/version metadata, checkpoint path and evaluation metadata |
 | `AnalysisRun` | Run status, case, optional image/model version and initiating user |
@@ -193,8 +208,9 @@ is running.
 | --- | --- |
 | Health | `GET /`, `GET /health` |
 | Authentication | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` |
+| Administrator | `GET /auth/admin/users`, approval/rejection and role/status updates under `/auth/admin/users/{id}`, `GET /auth/admin/audit-logs` |
 | Patients | `POST /patients`, `GET /patients`, `GET /patients/{patient_id}`, `PATCH /patients/{patient_id}` |
-| Cases | `POST /cases`, `GET /cases`, `GET /cases/{case_id}`, `GET /patients/{patient_id}/cases` |
+| Cases | `POST /cases`, `GET /cases`, `GET /cases/{case_id}`, `GET /patients/{patient_id}/cases`, research approval and clinician access-grant routes under `/cases/{case_id}` |
 | Images | `POST /images`, `GET /images?case_id={id}`, `GET /images/{image_id}`, `GET /images/{image_id}/content` |
 | Image analysis | `POST /images/{image_id}/segment`, `POST /images/{image_id}/preprocess`, `GET /images/{image_id}/preprocessed`, `POST /images/{image_id}/predict`, `POST /images/{image_id}/analysis-runs/{analysis_run_id}/vessel-analysis` |
 | Saved results | `GET /cases/{case_id}/analysis-runs`, `GET /analysis-runs/{analysis_run_id}` |
@@ -231,6 +247,15 @@ Node.js/npm, and PostgreSQL.
    SQLAlchemy `create_all()` to create missing tables; it is not a migration
    tool and does not alter existing tables. Back up and inspect the target
    database first.
+   For an existing database, manually review and apply
+   `scripts/migrations/001_add_usernames.sql` and
+   `scripts/migrations/002_role_approval_and_case_access.sql` before using the
+   updated API. Then create the first administrator with:
+
+   ```powershell
+   python -m scripts.init_db --bootstrap-admin
+   ```
+
 4. Start the integrated API:
 
    ```powershell

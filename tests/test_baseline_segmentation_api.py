@@ -14,8 +14,9 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
+from app.core.security import create_access_token
 from app.main import app
-from app.models import Artifact, Image as ImageRecord
+from app.models import Artifact, Image as ImageRecord, User
 
 
 BASE_DIR = Path(__file__).resolve().parents[1]
@@ -69,9 +70,32 @@ class BaselineSegmentationApiTests(unittest.TestCase):
                 "username": f"test-{email.split('@')[0]}"[:32],
                 "password": "valid-test-password",
                 "full_name": "Segmentation Test",
+                "requested_role": "clinician",
             },
         )
         self.assertEqual(registration.status_code, 201, registration.text)
+        admin = User(
+            id=uuid.uuid4().hex,
+            email=f"admin-{uuid.uuid4().hex}@example.com",
+            username=f"admin-{uuid.uuid4().hex[:12]}",
+            password_hash="unused",
+            full_name="Test Administrator",
+            role="admin",
+            account_status="active",
+            is_active=True,
+        )
+        with self.session_factory() as db:
+            db.add(admin)
+            db.commit()
+        admin_headers = {
+            "Authorization": f"Bearer {create_access_token(admin.id, 'admin')}"
+        }
+        approval = self.client.post(
+            f"/auth/admin/users/{registration.json()['id']}/approve",
+            headers=admin_headers,
+            json={},
+        )
+        self.assertEqual(approval.status_code, 200, approval.text)
         login = self.client.post(
             "/auth/login",
             json={"email": email, "password": "valid-test-password"},

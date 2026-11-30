@@ -1,9 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.core.permissions import check_patient_access
+from app.core.permissions import (
+    check_patient_access,
+    get_accessible_patients_query,
+    record_collection_access,
+    require_roles,
+)
 from app.database import get_db
 from app.models import Patient, User
 from app.routers.auth import get_current_user
@@ -20,7 +24,7 @@ router = APIRouter(prefix="/patients", tags=["Patient Management"])
 def create_patient(
     data: PatientCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles("clinician", "admin")),
 ):
     patient = Patient(
         patient_code=data.patient_code,
@@ -57,16 +61,22 @@ def create_patient(
 @router.get("", response_model=list[PatientResponse])
 def list_patients(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(
+        require_roles("clinician", "medical_researcher", "admin")
+    ),
 ):
-    query = select(Patient)
-
-    # Administrators can see all records.
-    # Other users see only records they created.
-    if current_user.role != "administrator":
-        query = query.where(Patient.created_by == current_user.id)
-
-    return db.scalars(query.order_by(Patient.created_at.desc())).all()
+    patients = db.scalars(
+        get_accessible_patients_query(current_user).order_by(
+            Patient.created_at.desc()
+        )
+    ).all()
+    record_collection_access(
+        db,
+        current_user,
+        entity_type="patient",
+        entity_ids=[patient.id for patient in patients],
+    )
+    return patients
 
 
 @router.get("/{patient_id}", response_model=PatientResponse)
@@ -83,7 +93,7 @@ def get_patient(
             detail="Patient not found",
         )
 
-    check_patient_access(patient, current_user)
+    check_patient_access(db, patient, current_user)
 
     return patient
 
@@ -96,7 +106,7 @@ def update_patient(
     patient_id: str,
     data: PatientUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles("clinician", "admin")),
 ):
     patient = db.get(Patient, patient_id)
 
@@ -106,7 +116,14 @@ def update_patient(
             detail="Patient not found",
         )
 
-    check_patient_access(patient, current_user)
+    if patient.created_by != current_user.id and current_user.role not in {
+        "admin",
+        "administrator",
+    }:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the patient owner or an administrator can update this record",
+        )
     changes = data.model_dump(exclude_unset=True)
 
     if not changes:

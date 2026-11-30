@@ -106,6 +106,14 @@ async function loadWorkspaceCases() {
 
 function Cases() {
   const navigate = useNavigate()
+  const currentUser = (() => {
+    try {
+      return JSON.parse(localStorage.getItem('current_user') || 'null')
+    } catch {
+      return null
+    }
+  })()
+  const canCreatePatient = ['clinician', 'admin'].includes(currentUser?.role)
 
   const [showForm, setShowForm] = useState(false)
   const [cases, setCases] = useState([])
@@ -292,7 +300,7 @@ function Cases() {
           <span className="eyebrow">PATIENT WORKSPACE</span>
           <h1>Patients & Cases</h1>
           <p>
-            Create patient and case records, then upload or select an angiogram for artery analysis.
+            Review patient and imaging case records, then open an angiogram for artery analysis.
           </p>
         </div>
 
@@ -306,14 +314,16 @@ function Cases() {
             Overview
           </button>
 
-          <button
-            type="button"
-            className="create-case-button"
-            onClick={openCaseForm}
-          >
-            <FilePlus2 size={17} />
-            Add New Patient
-          </button>
+          {canCreatePatient && (
+            <button
+              type="button"
+              className="create-case-button"
+              onClick={openCaseForm}
+            >
+              <FilePlus2 size={17} />
+              Add New Patient
+            </button>
+          )}
         </div>
       </div>
 
@@ -531,7 +541,7 @@ function Cases() {
                   : 'Try changing the search or status filter.'}
               </p>
 
-              {cases.length === 0 && (
+              {cases.length === 0 && canCreatePatient && (
                 <button
                   type="button"
                   className="create-case-button"

@@ -17,7 +17,11 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.core.permissions import get_accessible_case, get_accessible_image
+from app.core.permissions import (
+    get_accessible_case,
+    get_accessible_image,
+    require_roles,
+)
 from app.database import get_db
 from app.models import (
     AnalysisRun,
@@ -336,7 +340,7 @@ async def upload_image(
     file: UploadFile = File(...),
     case_id: str = Form(...),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles("clinician", "admin")),
 ):
     extension = Path((file.filename or "").replace("\\", "/")).suffix.lower()
     if extension not in ALLOWED_EXTENSIONS:
@@ -427,10 +431,17 @@ async def upload_image(
 def segment_uploaded_image(
     image_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(
+        require_roles("clinician", "medical_researcher", "admin")
+    ),
 ):
     image_record = get_accessible_image(db, image_id, current_user)
-    case = get_accessible_case(db, image_record.case_id, current_user)
+    case = db.get(ImagingCase, image_record.case_id)
+    if case is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Imaging case not found",
+        )
     image_path = _resolve_upload_path(image_record)
     if not image_path.is_file():
         raise HTTPException(
@@ -659,7 +670,9 @@ def analyze_saved_vessel_mask(
     image_id: str,
     analysis_run_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(
+        require_roles("clinician", "medical_researcher", "admin")
+    ),
 ):
     image = get_accessible_image(db, image_id, current_user)
     run = db.get(AnalysisRun, analysis_run_id)
@@ -668,7 +681,6 @@ def analyze_saved_vessel_mask(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Segmentation run not found for this image",
         )
-    get_accessible_case(db, run.case_id, current_user)
     if run.status != "completed":
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -769,7 +781,9 @@ def analyze_saved_vessel_mask(
 def preprocess_uploaded_image(
     image_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(
+        require_roles("clinician", "medical_researcher", "admin")
+    ),
 ):
     get_accessible_image(db, image_id, current_user)
 
@@ -794,10 +808,17 @@ def preprocess_uploaded_image(
 def predict_uploaded_image(
     image_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(
+        require_roles("clinician", "medical_researcher", "admin")
+    ),
 ):
     image_record = get_accessible_image(db, image_id, current_user)
-    case = get_accessible_case(db, image_record.case_id, current_user)
+    case = db.get(ImagingCase, image_record.case_id)
+    if case is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Imaging case not found",
+        )
     started_at = datetime.now(timezone.utc)
     run = AnalysisRun(
         case_id=case.id,

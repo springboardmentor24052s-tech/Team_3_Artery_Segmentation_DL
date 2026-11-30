@@ -15,14 +15,19 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.permissions import (
-    check_case_access,
+    canonical_role,
     check_patient_access,
     get_accessible_case,
+    get_accessible_cases_query,
+    record_collection_access,
+    require_roles,
 )
+from app.core.audit import add_audit_event
 from app.database import get_db
 from app.models import (
     AnalysisRun,
     Artifact,
+    CaseAccessGrant,
     Image as ImageRecord,
     ImagingCase,
     ModelVersion,
@@ -33,7 +38,12 @@ from app.models import (
     User,
 )
 from app.routers.auth import get_current_user
-from app.schemas import CaseCreate, CaseResponse
+from app.schemas import (
+    CaseAccessGrantCreate,
+    CaseCreate,
+    CaseResponse,
+    ResearchApprovalUpdate,
+)
 
 router = APIRouter(tags=["Case Management"])
 
@@ -46,7 +56,7 @@ router = APIRouter(tags=["Case Management"])
 def create_case(
     data: CaseCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles("clinician", "admin")),
 ):
     patient = db.get(Patient, data.patient_id)
 
@@ -56,7 +66,11 @@ def create_case(
             detail="Patient not found",
         )
 
-    check_patient_access(patient, current_user)
+    if patient.created_by != current_user.id and canonical_role(current_user.role) != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the patient owner or an administrator can create a case",
+        )
 
     case = ImagingCase(
         patient_id=patient.id,
@@ -90,18 +104,22 @@ def create_case(
 @router.get("/cases", response_model=list[CaseResponse])
 def list_cases(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(
+        require_roles("clinician", "medical_researcher", "admin")
+    ),
 ):
-    query = select(ImagingCase)
-
-    if current_user.role != "administrator":
-        query = query.where(
-            ImagingCase.created_by == current_user.id
+    cases = db.scalars(
+        get_accessible_cases_query(current_user).order_by(
+            ImagingCase.created_at.desc()
         )
-
-    query = query.order_by(ImagingCase.created_at.desc())
-
-    return db.scalars(query).all()
+    ).all()
+    record_collection_access(
+        db,
+        current_user,
+        entity_type="imaging_case",
+        entity_ids=[case.id for case in cases],
+    )
+    return cases
 
 
 @router.get(
@@ -113,16 +131,7 @@ def get_case(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    case = db.get(ImagingCase, case_id)
-
-    if not case:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Imaging case not found",
-        )
-
-    check_case_access(case, current_user)
-    return case
+    return get_accessible_case(db, case_id, current_user)
 
 
 @router.get(
@@ -142,20 +151,217 @@ def list_patient_cases(
             detail="Patient not found",
         )
 
-    check_patient_access(patient, current_user)
+    check_patient_access(db, patient, current_user)
 
-    query = select(ImagingCase).where(
-        ImagingCase.patient_id == patient_id
+    cases = db.scalars(
+        get_accessible_cases_query(current_user)
+        .where(ImagingCase.patient_id == patient_id)
+        .order_by(ImagingCase.created_at.desc())
+    ).all()
+    record_collection_access(
+        db,
+        current_user,
+        entity_type="imaging_case",
+        entity_ids=[case.id for case in cases],
     )
+    return cases
 
-    if current_user.role != "administrator":
-        query = query.where(
-            ImagingCase.created_by == current_user.id
+
+@router.patch("/cases/{case_id}/research-approval")
+def update_research_approval(
+    case_id: str,
+    data: ResearchApprovalUpdate,
+    db: Session = Depends(get_db),
+    current_admin: User = Depends(require_roles("admin")),
+):
+    case = db.get(ImagingCase, case_id)
+    if case is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Imaging case not found",
+        )
+    previous_value = case.research_approved
+    case.research_approved = data.approved
+    add_audit_event(
+        db,
+        user_id=current_admin.id,
+        action="case_research_approval_changed",
+        entity_type="imaging_case",
+        entity_id=case.id,
+        details={
+            "previous_value": previous_value,
+            "approved": data.approved,
+        },
+    )
+    try:
+        db.commit()
+        db.refresh(case)
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Could not update case research approval",
+        ) from exc
+    return {
+        "case_id": case.id,
+        "research_approved": case.research_approved,
+    }
+
+
+@router.post(
+    "/cases/{case_id}/access-grants",
+    status_code=status.HTTP_201_CREATED,
+)
+def grant_case_access(
+    case_id: str,
+    data: CaseAccessGrantCreate,
+    db: Session = Depends(get_db),
+    current_admin: User = Depends(require_roles("admin")),
+):
+    case = db.get(ImagingCase, case_id)
+    if case is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Imaging case not found",
+        )
+    target_user = db.get(User, data.user_id)
+    if target_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found",
+        )
+    if (
+        not target_user.is_active
+        or target_user.account_status != "active"
+        or canonical_role(target_user.role) != "clinician"
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Case access can only be granted to active clinician accounts",
         )
 
-    query = query.order_by(ImagingCase.created_at.desc())
+    grant = CaseAccessGrant(
+        case_id=case.id,
+        user_id=target_user.id,
+        granted_by=current_admin.id,
+    )
+    db.add(grant)
+    add_audit_event(
+        db,
+        user_id=current_admin.id,
+        action="case_access_granted",
+        entity_type="imaging_case",
+        entity_id=case.id,
+        details={"granted_to": target_user.id},
+    )
+    try:
+        db.commit()
+        db.refresh(grant)
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This clinician already has access to the case",
+        ) from exc
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Could not grant case access",
+        ) from exc
+    return {
+        "id": grant.id,
+        "case_id": grant.case_id,
+        "user_id": grant.user_id,
+        "granted_by": grant.granted_by,
+        "created_at": grant.created_at,
+    }
 
-    return db.scalars(query).all()
+
+@router.get("/cases/{case_id}/access-grants")
+def list_case_access_grants(
+    case_id: str,
+    db: Session = Depends(get_db),
+    current_admin: User = Depends(require_roles("admin")),
+):
+    if db.get(ImagingCase, case_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Imaging case not found",
+        )
+    grants = db.execute(
+        select(CaseAccessGrant, User)
+        .join(User, User.id == CaseAccessGrant.user_id)
+        .where(CaseAccessGrant.case_id == case_id)
+        .order_by(CaseAccessGrant.created_at.desc())
+    ).all()
+    add_audit_event(
+        db,
+        user_id=current_admin.id,
+        action="case_access_grants_listed",
+        entity_type="imaging_case",
+        entity_id=case_id,
+        details={"grant_count": len(grants)},
+    )
+    try:
+        db.commit()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Could not record case access review",
+        ) from exc
+    return [
+        {
+            "id": grant.id,
+            "case_id": grant.case_id,
+            "user_id": target.id,
+            "username": target.username,
+            "full_name": target.full_name,
+            "role": canonical_role(target.role),
+            "granted_by": grant.granted_by,
+            "created_at": grant.created_at,
+        }
+        for grant, target in grants
+    ]
+
+
+@router.delete("/cases/{case_id}/access-grants/{user_id}")
+def revoke_case_access(
+    case_id: str,
+    user_id: str,
+    db: Session = Depends(get_db),
+    current_admin: User = Depends(require_roles("admin")),
+):
+    grant = db.scalar(
+        select(CaseAccessGrant).where(
+            CaseAccessGrant.case_id == case_id,
+            CaseAccessGrant.user_id == user_id,
+        )
+    )
+    if grant is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Case access grant not found",
+        )
+    db.delete(grant)
+    add_audit_event(
+        db,
+        user_id=current_admin.id,
+        action="case_access_revoked",
+        entity_type="imaging_case",
+        entity_id=case_id,
+        details={"revoked_from": user_id},
+    )
+    try:
+        db.commit()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Could not revoke case access",
+        ) from exc
+    return {"case_id": case_id, "user_id": user_id, "revoked": True}
 
 
 def analysis_run_payload(db: Session, run: AnalysisRun) -> dict:
@@ -721,15 +927,7 @@ def list_case_analysis_runs(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    case = db.get(ImagingCase, case_id)
-
-    if case is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Imaging case not found",
-        )
-
-    check_case_access(case, current_user)
+    get_accessible_case(db, case_id, current_user)
     runs = db.scalars(
         select(AnalysisRun)
         .where(AnalysisRun.case_id == case_id)
