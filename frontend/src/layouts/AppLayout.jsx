@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import {
+  Activity,
   ChartNoAxesCombined,
   FileText,
   HeartPulse,
@@ -8,37 +9,53 @@ import {
   LogOut,
   Menu,
   ShieldCheck,
-  Users,
-  Activity,
   UserCog,
+  Users,
   X
 } from 'lucide-react'
 
-const baseNavigation = [
+const commonNavigation = [
   { label: 'Overview', path: '/overview', icon: LayoutDashboard },
   { label: 'Patients & Cases', path: '/cases', icon: Users },
   { label: 'Artery Analysis', path: '/artery-analysis', icon: Activity },
-  { label: 'Model Analytics', path: '/model-analytics', icon: ChartNoAxesCombined },
   { label: 'Reports', path: '/reports', icon: FileText }
 ]
+
+const navigationByRole = {
+  clinician: commonNavigation,
+  medical_researcher: commonNavigation,
+  data_scientist: [
+    { label: 'Model Analytics', path: '/model-analytics', icon: ChartNoAxesCombined }
+  ],
+  admin: [
+    ...commonNavigation,
+    { label: 'Model Analytics', path: '/model-analytics', icon: ChartNoAxesCombined },
+    { label: 'Administration', path: '/admin/users', icon: UserCog }
+  ]
+}
+
+const roleLabels = {
+  clinician: 'Radiologist / Clinician',
+  medical_researcher: 'Medical Researcher',
+  data_scientist: 'Data Scientist / ML Engineer',
+  admin: 'Administrator'
+}
 
 export default function AppLayout({ user, children }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const navigate = useNavigate()
   const role = user?.role
-  const navigation = role === 'data_scientist'
-    ? baseNavigation.filter(item => item.path === '/model-analytics')
-    : [
-        ...baseNavigation,
-        ...(role === 'admin'
-          ? [{ label: 'Administration', path: '/admin/users', icon: UserCog }]
-          : [])
-      ]
-  const initials = (user?.full_name || 'User')
+  const navigation = navigationByRole[role] || commonNavigation
+  const displayName =
+    user?.full_name || user?.username || user?.email || 'User'
+  const initials = displayName
+    .trim()
     .split(/\s+/)
+    .filter(Boolean)
     .slice(0, 2)
-    .map(name => name[0])
+    .map(part => part[0])
     .join('')
+    .toUpperCase()
 
   const closeMobileMenu = () => {
     setMobileOpen(false)
@@ -154,11 +171,27 @@ export default function AppLayout({ user, children }) {
               <span>Clinical Decision Support</span>
             </div>
 
-            <div
-              className="user-avatar"
-              title={`${user?.full_name || 'User'} · ${role || 'account'}`}
-            >
+            <div className="user-avatar" title={displayName}>
               {initials}
+            </div>
+
+            <div>
+              <strong
+                style={{
+                  fontSize: '12px',
+                  display: 'block'
+                }}
+              >
+                {displayName}
+              </strong>
+              <span
+                style={{
+                  fontSize: '10px',
+                  color: '#94a3b8'
+                }}
+              >
+                {roleLabels[role] || 'User'}
+              </span>
             </div>
           </div>
         </header>

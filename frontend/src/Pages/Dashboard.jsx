@@ -1,10 +1,32 @@
+
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  Activity, ArrowRight, BellRing, CheckCircle2,
-  Clock3, FilePlus2, Layers, ShieldCheck, Users
+  Activity,
+  ArrowRight,
+  BellRing,
+  CheckCircle2,
+  Clock3,
+  FilePlus2,
+  Layers,
+  ShieldCheck,
+  Users,
+  Brain,
+  ChartNoAxesCombined,
+  Database,
+  Settings,
+  FileText,
+  Microscope
 } from 'lucide-react'
 import { apiGet } from '../Services/api'
+
+function getCurrentUser() {
+  try {
+    return JSON.parse(localStorage.getItem('current_user') || '{}')
+  } catch {
+    return {}
+  }
+}
 
 function isStenosisRun(run) {
   return run.status === 'completed' &&
@@ -15,117 +37,491 @@ function isStenosisRun(run) {
 
 function isSegmentationRun(run) {
   return run.status === 'completed' &&
-    ((run.segments || []).some(
-      segment => segment.label === 'baseline_unet_artery_mask'
-    ) || (run.artifacts || []).some(
-      artifact => artifact.artifact_type === 'artery_segmentation_mask'
-    ))
+    (
+      (run.segments || []).some(
+        segment => segment.label === 'baseline_unet_artery_mask'
+      ) ||
+      (run.artifacts || []).some(
+        artifact => artifact.artifact_type === 'artery_segmentation_mask'
+      )
+    )
+}
+
+function DashboardCard({
+  icon: Icon,
+  title,
+  description,
+  buttonText,
+  onClick
+}) {
+  return (
+    <div
+      className="overview-panel"
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '12px'
+      }}
+    >
+      <div className="overview-stat-icon">
+        <Icon size={22} />
+      </div>
+
+      <h2>{title}</h2>
+
+      <p style={{ color: '#94a3b8', fontSize: '13px' }}>
+        {description}
+      </p>
+
+      <button
+        type="button"
+        className="overview-primary-btn"
+        onClick={onClick}
+        style={{ alignSelf: 'flex-start' }}
+      >
+        {buttonText} <ArrowRight size={15} />
+      </button>
+    </div>
+  )
+}
+
+function RoleWelcome({ eyebrow, title, description }) {
+  return (
+    <div className="overview-topbar">
+      <div>
+        <span className="overview-eyebrow">{eyebrow}</span>
+        <h1>{title}</h1>
+        <p>{description}</p>
+      </div>
+    </div>
+  )
 }
 
 export default function Dashboard() {
   const navigate = useNavigate()
+  const currentUser = getCurrentUser()
+  const role = currentUser.role || 'medical_researcher'
+
   const [cases, setCases] = useState([])
   const [analyses, setAnalyses] = useState({})
   const [error, setError] = useState('')
 
+  // Only roles authorized for identifiable clinical records
+  // should request patient and case endpoints.
+  const showClinicalData = [
+    'radiologist_clinician',
+    'administrator'
+  ].includes(role)
+
   useEffect(() => {
+    if (!showClinicalData) return undefined
+
     let active = true
+
     async function loadDashboard() {
       try {
+        setError('')
+
         const [patients, caseRecords] = await Promise.all([
           apiGet('/patients'),
           apiGet('/cases')
         ])
-        const patientById = new Map(patients.map(patient => [patient.id, patient]))
+
+        const patientById = new Map(
+          patients.map(patient => [patient.id, patient])
+        )
+
         const analysisByCase = {}
-        const caseRows = await Promise.all(caseRecords.map(async record => {
-          const patient = patientById.get(record.patient_id)
-          const runs = await apiGet(`/cases/${encodeURIComponent(record.id)}/analysis-runs`)
-          const latestStenosis = runs.find(isStenosisRun)
-          const latestSegmentation = runs.find(isSegmentationRun)
-          const latestCompleted = runs.find(
-            run => run.status === 'completed' &&
-              (isStenosisRun(run) || isSegmentationRun(run))
-          )
-          if (latestCompleted) {
-            const findings = latestStenosis?.stenosis_findings || []
-            const measured = findings.filter(finding => finding.stenosis_percentage != null)
-            const worst = measured.reduce(
-              (current, finding) => Number(finding.stenosis_percentage) > Number(current?.stenosis_percentage)
-                ? finding
-                : current,
-              null
+
+        const caseRows = await Promise.all(
+          caseRecords.map(async record => {
+            const patient = patientById.get(record.patient_id)
+
+            const runs = await apiGet(
+              `/cases/${encodeURIComponent(record.id)}/analysis-runs`
             )
-            const mostSevere = measured.reduce((current, finding) => {
-              const rank = { Mild: 1, Moderate: 2, Severe: 3 }
-              return (rank[finding.severity] || 0) > (rank[current] || 0)
-                ? finding.severity
-                : current
-            }, 'Unavailable')
-            analysisByCase[record.id] = {
-              analysis: {
-                hasSegmentation: Boolean(latestSegmentation),
-                hasStenosis: Boolean(latestStenosis),
-                stenosis: latestStenosis ? {
-                  narrowing_percentage: worst?.stenosis_percentage ?? null,
-                  severity: mostSevere
-                } : null
-              },
-              latestCompleted
+
+            const latestStenosis = runs.find(isStenosisRun)
+            const latestSegmentation = runs.find(isSegmentationRun)
+
+            const latestCompleted = runs.find(
+              run =>
+                run.status === 'completed' &&
+                (isStenosisRun(run) || isSegmentationRun(run))
+            )
+
+            if (latestCompleted) {
+              const findings =
+                latestStenosis?.stenosis_findings || []
+
+              const measured = findings.filter(
+                finding => finding.stenosis_percentage != null
+              )
+
+              const worst = measured.reduce(
+                (current, finding) =>
+                  Number(finding.stenosis_percentage) >
+                  Number(current?.stenosis_percentage)
+                    ? finding
+                    : current,
+                null
+              )
+
+              const mostSevere = measured.reduce((current, finding) => {
+                const rank = {
+                  Mild: 1,
+                  Moderate: 2,
+                  Severe: 3
+                }
+
+                return (rank[finding.severity] || 0) >
+                  (rank[current] || 0)
+                  ? finding.severity
+                  : current
+              }, 'Unavailable')
+
+              analysisByCase[record.id] = {
+                analysis: {
+                  hasSegmentation: Boolean(latestSegmentation),
+                  hasStenosis: Boolean(latestStenosis),
+                  stenosis: latestStenosis
+                    ? {
+                        narrowing_percentage:
+                          worst?.stenosis_percentage ?? null,
+                        severity: mostSevere
+                      }
+                    : null
+                },
+                latestCompleted
+              }
             }
-          }
-          const hasCompletedRun = runs.some(run => run.status === 'completed')
-          const latestRunStatus = runs[0]?.status
-          return {
-            caseId: record.id,
-            patientId: patient?.patient_code || 'Patient unavailable',
-            age: patient?.age,
-            gender: patient?.gender,
-            riskFactors: patient?.risk_factors,
-            status: hasCompletedRun
-              ? 'Completed'
-              : latestRunStatus === 'running'
-                ? 'In Progress'
-                : latestRunStatus === 'failed'
-                  ? 'Failed'
-                  : 'Pending'
-          }
-        }))
+
+            const hasCompletedRun = runs.some(
+              run => run.status === 'completed'
+            )
+
+            const latestRunStatus = runs[0]?.status
+
+            return {
+              caseId: record.id,
+              patientId: patient?.patient_code || 'Patient unavailable',
+              age: patient?.age,
+              gender: patient?.gender,
+              riskFactors: patient?.risk_factors,
+              status: hasCompletedRun
+                ? 'Completed'
+                : latestRunStatus === 'running'
+                  ? 'In Progress'
+                  : latestRunStatus === 'failed'
+                    ? 'Failed'
+                    : 'Pending'
+            }
+          })
+        )
+
         if (active) {
           setCases(caseRows)
           setAnalyses(analysisByCase)
         }
       } catch (loadError) {
-        if (active) setError(loadError.message)
+        if (active) {
+          setError(loadError.message || 'Unable to load dashboard data.')
+        }
       }
     }
+
     loadDashboard()
-    return () => { active = false }
-  }, [])
+
+    return () => {
+      active = false
+    }
+  }, [showClinicalData])
 
   const stats = useMemo(() => {
     const analyzedEntries = Object.values(analyses)
+
     const criticalCount = analyzedEntries.filter(
-      item => ['Severe', 'Critical'].includes(item?.analysis?.stenosis?.severity)
+      item =>
+        ['Severe', 'Critical'].includes(
+          item?.analysis?.stenosis?.severity
+        )
     ).length
-    const pendingCount = cases.filter(c => c.status === 'Pending').length
+
+    const pendingCount = cases.filter(
+      item => item.status === 'Pending'
+    ).length
 
     return {
-      totalPatients: cases.length,
+      totalCases: cases.length,
       analyzedCount: analyzedEntries.length,
       criticalCount,
       pendingCount
     }
   }, [cases, analyses])
 
+  // ML ENGINEER DASHBOARD
+  if (role === 'data_scientist_ml_engineer') {
+    return (
+      <div>
+        <RoleWelcome
+          eyebrow="MODEL DEVELOPMENT WORKSPACE"
+          title="AI & Model Analytics"
+          description="Monitor model performance, inspect segmentation outputs and access the artery analysis pipeline."
+        />
+
+        <div className="overview-welcome">
+          <div>
+            <div className="overview-live">
+              <span />
+              MODEL WORKSPACE ACTIVE
+            </div>
+
+            <h2>Welcome to the ML workspace</h2>
+
+            <p>
+              Access model evaluation, segmentation outputs and
+              stenosis detection tools. Model results should be
+              interpreted as experimental decision-support outputs.
+            </p>
+          </div>
+
+          <Brain size={54} className="overview-welcome-icon" />
+        </div>
+
+        <div className="overview-content-grid">
+          <DashboardCard
+            icon={ChartNoAxesCombined}
+            title="Model Analytics"
+            description="Review available model benchmarks and performance metrics."
+            buttonText="Open Analytics"
+            onClick={() => navigate('/model-analytics')}
+          />
+
+          <DashboardCard
+            icon={Activity}
+            title="Artery Analysis"
+            description="Access the segmentation and stenosis detection workflow, subject to authorized data access."
+            buttonText="Open Analysis"
+            onClick={() => navigate('/artery-analysis')}
+          />
+        </div>
+
+        <div className="overview-footer">
+          <ShieldCheck size={16} />
+          <span>
+            Model development access does not automatically grant access
+            to identifiable patient records.
+          </span>
+        </div>
+      </div>
+    )
+  }
+
+  // ADMINISTRATOR DASHBOARD
+  if (role === 'administrator') {
+    return (
+      <div>
+        <RoleWelcome
+          eyebrow="PLATFORM ADMINISTRATION"
+          title="Administrator Overview"
+          description="Review platform activity and access the available management workspaces."
+        />
+
+        {error && (
+          <div className="login-error" role="alert">
+            {error}
+          </div>
+        )}
+
+        <div className="overview-stat-grid">
+          <div className="overview-stat-card">
+            <div className="overview-stat-icon">
+              <Users size={20} />
+            </div>
+            <span className="overview-stat-value">
+              {stats.totalCases}
+            </span>
+            <h3>Imaging Cases</h3>
+            <p>Cases currently accessible</p>
+          </div>
+
+          <div className="overview-stat-card">
+            <div className="overview-stat-icon">
+              <CheckCircle2 size={20} />
+            </div>
+            <span className="overview-stat-value">
+              {stats.analyzedCount}
+            </span>
+            <h3>Analyzed Cases</h3>
+            <p>Cases with completed analysis</p>
+          </div>
+
+          <div className="overview-stat-card">
+            <div className="overview-stat-icon">
+              <Clock3 size={20} />
+            </div>
+            <span className="overview-stat-value">
+              {stats.pendingCount}
+            </span>
+            <h3>Pending Cases</h3>
+            <p>Cases awaiting analysis</p>
+          </div>
+
+          <div className="overview-stat-card">
+            <div className="overview-stat-icon">
+              <BellRing size={20} />
+            </div>
+            <span className="overview-stat-value">
+              {stats.criticalCount}
+            </span>
+            <h3>High-Risk Results</h3>
+            <p>Results requiring clinical review</p>
+          </div>
+        </div>
+
+        <div className="overview-content-grid">
+          <DashboardCard
+            icon={Users}
+            title="Patient & Case Records"
+            description="Review the patient and imaging case records available to your account."
+            buttonText="View Records"
+            onClick={() => navigate('/cases')}
+          />
+
+          <DashboardCard
+            icon={ChartNoAxesCombined}
+            title="Model Analytics"
+            description="Access model performance and evaluation information."
+            buttonText="View Analytics"
+            onClick={() => navigate('/model-analytics')}
+          />
+
+          <DashboardCard
+            icon={Settings}
+            title="Platform Workspace"
+            description="Access the current application modules and platform features."
+            buttonText="Open Workspace"
+            onClick={() => navigate('/overview')}
+          />
+        </div>
+      </div>
+    )
+  }
+
+  // MEDICAL RESEARCHER DASHBOARD
+  // No identifiable clinical endpoints are requested here.
+  if (role === 'medical_researcher') {
+    return (
+      <div>
+        <RoleWelcome
+          eyebrow="RESEARCH WORKSPACE"
+          title="Medical Research Overview"
+          description="Explore research datasets, saved analysis results and research outputs."
+        />
+
+        <div className="overview-welcome">
+          <div>
+            <div className="overview-live">
+              <span />
+              RESEARCH WORKSPACE
+            </div>
+
+            <h2>Artery imaging research</h2>
+
+            <p>
+              Access the research workspace for segmentation evaluation,
+              stenosis detection studies and analysis outputs. Research
+              access to identifiable patient records remains restricted.
+            </p>
+          </div>
+
+          <Microscope size={54} className="overview-welcome-icon" />
+        </div>
+
+        <div className="overview-stat-grid">
+          <div className="overview-stat-card">
+            <div className="overview-stat-icon">
+              <Database size={20} />
+            </div>
+            <span className="overview-stat-value">—</span>
+            <h3>Research Dataset</h3>
+            <p>Separate research dataset integration pending</p>
+          </div>
+
+          <div className="overview-stat-card">
+            <div className="overview-stat-icon">
+              <CheckCircle2 size={20} />
+            </div>
+            <span className="overview-stat-value">—</span>
+            <h3>Research Analyses</h3>
+            <p>Research analysis integration pending</p>
+          </div>
+        </div>
+
+        <div className="overview-content-grid">
+          <DashboardCard
+            icon={Database}
+            title="Research Datasets"
+            description="Research data access and de-identified imaging dataset workspace."
+            buttonText="Open Research Data"
+            onClick={() => navigate('/cases')}
+          />
+
+          <DashboardCard
+            icon={Activity}
+            title="Artery Analysis"
+            description="Research-oriented segmentation and stenosis evaluation workflow."
+            buttonText="Open Analysis"
+            onClick={() => navigate('/artery-analysis')}
+          />
+
+          <DashboardCard
+            icon={FileText}
+            title="Research Reports"
+            description="Access the available saved analysis report workspace."
+            buttonText="View Reports"
+            onClick={() => navigate('/reports')}
+          />
+        </div>
+
+        <div className="overview-footer">
+          <ShieldCheck size={16} />
+          <span>
+            Research access to de-identified datasets and research-specific
+            endpoints must be configured separately from clinical records.
+          </span>
+        </div>
+      </div>
+    )
+  }
+
+  // RADIOLOGIST / CLINICIAN DASHBOARD
+  if (role !== 'radiologist_clinician') {
+    return (
+      <div>
+        <RoleWelcome
+          eyebrow="WORKSPACE"
+          title="Account Access"
+          description="Your account role does not currently have a configured dashboard."
+        />
+      </div>
+    )
+  }
+
   return (
     <div>
-      {/* TOPBAR */}
       <div className="overview-topbar">
         <div>
-          <span className="overview-eyebrow">CLINICAL COMMAND CENTER</span>
+          <span className="overview-eyebrow">
+            CLINICAL COMMAND CENTER
+          </span>
+
           <h1>VascularAI Diagnostic Overview</h1>
-          <p>Patient cases and stenosis analysis summaries from saved backend records.</p>
+
+          <p>
+            Patient cases and stenosis analysis summaries from saved
+            backend records.
+          </p>
         </div>
 
         <button
@@ -138,71 +534,127 @@ export default function Dashboard() {
         </button>
       </div>
 
-      {/* WELCOME BANNER */}
       <div className="overview-welcome">
         <div>
           <div className="overview-live">
             <span />
             ARTERY ANALYSIS · RESEARCH OUTPUT
           </div>
+
           <h2>Integrated artery analysis</h2>
+
           <p>
-            Run Baseline U-Net segmentation and stenosis detection independently on the same case image, then review their saved results together.
+            Run Baseline U-Net segmentation and stenosis detection
+            independently on the same case image, then review their
+            saved results together.
           </p>
         </div>
+
         <Activity size={54} className="overview-welcome-icon" />
       </div>
 
-      {error && <div className="login-error" role="alert">{error}</div>}
+      {error && (
+        <div className="login-error" role="alert">
+          {error}
+        </div>
+      )}
 
-      {/* LIVE METRIC CARDS */}
       <div className="overview-stat-grid">
         <div className="overview-stat-card">
           <div className="overview-stat-icon">
             <Users size={20} />
           </div>
-          <span className="overview-stat-value">{stats.totalPatients}</span>
+
+          <span className="overview-stat-value">
+            {stats.totalCases}
+          </span>
+
           <h3>Registered Cases</h3>
-          <p>Active patient cohort in workspace</p>
+          <p>Cases in your workspace</p>
         </div>
 
         <div className="overview-stat-card">
-          <div className="overview-stat-icon" style={{ background: 'rgba(16, 185, 129, 0.14)', color: '#34d399' }}>
+          <div
+            className="overview-stat-icon"
+            style={{
+              background: 'rgba(16, 185, 129, 0.14)',
+              color: '#34d399'
+            }}
+          >
             <CheckCircle2 size={20} />
           </div>
-          <span className="overview-stat-value" style={{ color: '#34d399' }}>{stats.analyzedCount}</span>
+
+          <span
+            className="overview-stat-value"
+            style={{ color: '#34d399' }}
+          >
+            {stats.analyzedCount}
+          </span>
+
           <h3>AI Scans Completed</h3>
           <p>Saved analysis runs</p>
         </div>
 
         <div className="overview-stat-card">
-          <div className="overview-stat-icon" style={{ background: 'rgba(239, 68, 68, 0.14)', color: '#f87171' }}>
+          <div
+            className="overview-stat-icon"
+            style={{
+              background: 'rgba(239, 68, 68, 0.14)',
+              color: '#f87171'
+            }}
+          >
             <BellRing size={20} />
           </div>
-          <span className="overview-stat-value" style={{ color: '#f87171' }}>{stats.criticalCount}</span>
+
+          <span
+            className="overview-stat-value"
+            style={{ color: '#f87171' }}
+          >
+            {stats.criticalCount}
+          </span>
+
           <h3>High / Critical Alerts</h3>
           <p>Measured severe regions; review required</p>
         </div>
 
         <div className="overview-stat-card">
-          <div className="overview-stat-icon" style={{ background: 'rgba(245, 158, 11, 0.14)', color: '#fbbf24' }}>
+          <div
+            className="overview-stat-icon"
+            style={{
+              background: 'rgba(245, 158, 11, 0.14)',
+              color: '#fbbf24'
+            }}
+          >
             <Clock3 size={20} />
           </div>
-          <span className="overview-stat-value" style={{ color: '#fbbf24' }}>{stats.pendingCount}</span>
+
+          <span
+            className="overview-stat-value"
+            style={{ color: '#fbbf24' }}
+          >
+            {stats.pendingCount}
+          </span>
+
           <h3>Pending Angiograms</h3>
           <p>Awaiting scan acquisition</p>
         </div>
       </div>
 
-      {/* RECENT CASES & QUICK MODULES */}
       <div className="overview-content-grid">
         <div className="overview-panel">
           <div className="overview-panel-heading">
             <div>
               <h2>Patient Case Telemetry</h2>
-              <p>Live narrowing & risk status derived from saved angiograms</p>
+              <p>
+                Saved narrowing and risk status from available angiograms
+              </p>
             </div>
-            <button type="button" className="overview-text-btn" onClick={() => navigate('/cases')}>
+
+            <button
+              type="button"
+              className="overview-text-btn"
+              onClick={() => navigate('/cases')}
+            >
               View All <ArrowRight size={14} />
             </button>
           </div>
@@ -217,47 +669,108 @@ export default function Dashboard() {
                   <th>Status</th>
                 </tr>
               </thead>
+
               <tbody>
-                {cases.slice(0, 6).map((item) => {
+                {cases.slice(0, 6).map(item => {
                   const scan = analyses[item.caseId]?.analysis
-                  const narrowing = scan?.stenosis?.narrowing_percentage
+                  const narrowing =
+                    scan?.stenosis?.narrowing_percentage
                   const severity = scan?.stenosis?.severity
 
                   return (
                     <tr
                       key={item.caseId}
-                      onClick={() => navigate('/artery-analysis', { state: { caseId: item.caseId } })}
+                      onClick={() =>
+                        navigate('/artery-analysis', {
+                          state: { caseId: item.caseId }
+                        })
+                      }
                       style={{ cursor: 'pointer' }}
                     >
                       <td>
                         <strong>{item.patientId}</strong>
-                        <div style={{ fontSize: '11px', color: '#64748b' }}>{item.caseId} · {item.age}y/{item.gender}</div>
+
+                        <div
+                          style={{
+                            fontSize: '11px',
+                            color: '#64748b'
+                          }}
+                        >
+                          {item.caseId} · {item.age}y/{item.gender}
+                        </div>
                       </td>
-                      <td style={{ fontFamily: 'JetBrains Mono, monospace', fontWeight: 700, color: narrowing != null ? '#38bdf8' : '#64748b' }}>
-                        {narrowing != null ? `${narrowing}% (${severity})` : '—'}
+
+                      <td
+                        style={{
+                          fontFamily: 'JetBrains Mono, monospace',
+                          fontWeight: 700,
+                          color: narrowing != null
+                            ? '#38bdf8'
+                            : '#64748b'
+                        }}
+                      >
+                        {narrowing != null
+                          ? `${narrowing}% (${severity})`
+                          : '—'}
                       </td>
-                      <td style={{ fontSize: '12px', color: '#cbd5e1' }}>
-                        {scan?.clinical_profile?.inferred_risk_profile || item.riskFactors || 'Awaiting Scan'}
+
+                      <td
+                        style={{
+                          fontSize: '12px',
+                          color: '#cbd5e1'
+                        }}
+                      >
+                        {item.riskFactors || 'Awaiting Scan'}
                       </td>
+
                       <td>
-                        <span className={`overview-status ${(item.status || 'pending').toLowerCase().replace(/\s+/g, '-')}`}>
+                        <span
+                          className={`overview-status ${
+                            (item.status || 'pending')
+                              .toLowerCase()
+                              .replace(/\s+/g, '-')
+                          }`}
+                        >
                           {item.status || 'Pending'}
                         </span>
                       </td>
                     </tr>
                   )
                 })}
+
+                {cases.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan="4"
+                      style={{
+                        textAlign: 'center',
+                        padding: '24px'
+                      }}
+                    >
+                      No imaging cases available.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
         </div>
 
-        {/* WORKSTATION MODULES */}
-        <div className="overview-panel" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <div className="overview-panel-heading" style={{ marginBottom: '4px' }}>
+        <div
+          className="overview-panel"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px'
+          }}
+        >
+          <div
+            className="overview-panel-heading"
+            style={{ marginBottom: '4px' }}
+          >
             <div>
               <h2>Diagnostic Pipeline Modules</h2>
-              <p>Direct access to Milestone 1–3 clinical tools</p>
+              <p>Access the available clinical tools</p>
             </div>
           </div>
 
@@ -266,21 +779,21 @@ export default function Dashboard() {
               title: '1. Patients & Cases',
               desc: 'Create and manage patient records and imaging cases.',
               path: '/cases',
-              tag: 'Milestone 1–3'
+              tag: 'Case Management'
             },
             {
               title: '2. Artery Analysis',
-              desc: 'Run independent segmentation and stenosis models and review combined case results.',
+              desc: 'Run segmentation and stenosis detection models.',
               path: '/artery-analysis',
               tag: 'Analysis'
             },
             {
-              title: '4. Quantitative Model Benchmarks',
-              desc: 'Evaluate Dice, IoU, Precision, Recall, and vessel mask quality metrics.',
-              path: '/analytics',
+              title: '3. Model Analytics',
+              desc: 'Review available model evaluation metrics.',
+              path: '/model-analytics',
               tag: 'Validation'
             }
-          ].map((mod) => (
+          ].map(mod => (
             <div
               key={mod.title}
               onClick={() => navigate(mod.path)}
@@ -297,13 +810,41 @@ export default function Dashboard() {
               }}
             >
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px'
+                  }}
+                >
                   <Layers size={15} color="#38bdf8" />
-                  <strong style={{ fontSize: '13.5px' }}>{mod.title}</strong>
+                  <strong style={{ fontSize: '13.5px' }}>
+                    {mod.title}
+                  </strong>
                 </div>
-                <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#94a3b8' }}>{mod.desc}</p>
+
+                <p
+                  style={{
+                    margin: '4px 0 0',
+                    fontSize: '12px',
+                    color: '#94a3b8'
+                  }}
+                >
+                  {mod.desc}
+                </p>
               </div>
-              <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#38bdf8', background: 'rgba(56,189,248,0.1)', padding: '4px 9px', borderRadius: '999px', whiteSpace: 'nowrap' }}>
+
+              <span
+                style={{
+                  fontSize: '10.5px',
+                  fontWeight: 700,
+                  color: '#38bdf8',
+                  background: 'rgba(56,189,248,0.1)',
+                  padding: '4px 9px',
+                  borderRadius: '999px',
+                  whiteSpace: 'nowrap'
+                }}
+              >
                 {mod.tag}
               </span>
             </div>
@@ -311,11 +852,13 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* CLINICAL DISCLAIMER */}
       <div className="overview-footer">
         <ShieldCheck size={16} style={{ flexShrink: 0 }} />
+
         <span>
-          AI-assisted geometric lumen measurements for clinical decision support and research only; final stenosis grading requires cardiologist verification.
+          AI-assisted geometric lumen measurements are for clinical
+          decision support and research only. Final stenosis grading
+          requires cardiologist verification.
         </span>
       </div>
     </div>
