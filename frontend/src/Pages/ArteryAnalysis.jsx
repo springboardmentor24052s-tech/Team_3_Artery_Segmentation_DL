@@ -279,6 +279,7 @@ export default function ArteryAnalysis({ initialCaseId = '', caseData, onBack })
 
     setError('')
     setLoadError('')
+    setResult(null)
     setProcessing(true)
     setStages(INITIAL_STAGES)
 
@@ -511,6 +512,7 @@ export default function ArteryAnalysis({ initialCaseId = '', caseData, onBack })
               onChange={event => {
                 setImageId(event.target.value)
                 setSelectedFile(null)
+                setResult(null)
                 setStages(INITIAL_STAGES)
               }}
               disabled={!caseId || loadingCase || processing || images.length === 0}
@@ -678,26 +680,51 @@ export default function ArteryAnalysis({ initialCaseId = '', caseData, onBack })
               <article>
                 <h3>Stenosis findings</h3>
                 {result.stenosisRun ? (
-                  result.stenosisRun.stenosis_findings?.length ? (
-                    <ul>
-                      {result.stenosisRun.stenosis_findings.map((finding, index) => (
-                        <li key={finding.id}>
-                          <strong>{finding.segment_location || `Region ${index + 1}`}</strong>
-                          <span>
-                            {finding.stenosis_percentage == null
-                              ? 'Narrowing unavailable'
-                              : `${finding.stenosis_percentage}% · ${finding.severity || 'Unavailable'}`}
-                          </span>
-                          <small>
-                            {finding.measurement_details?.measurement_available
-                              ? `${finding.measurement_details.minimum_diameter_pixels} px minimum · ${finding.measurement_details.reference_diameter_pixels} px reference`
-                              : 'Experimental measurement unavailable'}
-                          </small>
-                        </li>
-                      ))}
-                    </ul>
+                  Array.isArray(result.stenosisRun.stenosis_findings) ? (
+                    result.stenosisRun.stenosis_findings.length ? (
+                      <ul>
+                        {result.stenosisRun.stenosis_findings.map((finding, index) => {
+                          const regionMatch = finding.segment_location?.match(/^region-(\d+)$/i)
+                          const details = finding.measurement_details || {}
+                          const hasDiameterMeasurement =
+                            details.minimum_diameter_pixels != null ||
+                            details.reference_diameter_pixels != null
+
+                          return (
+                            <li key={finding.id || `${finding.segment_location || 'region'}-${index}`}>
+                              <strong>
+                                {regionMatch
+                                  ? `Region ${regionMatch[1]}`
+                                  : finding.segment_location || `Region ${index + 1}`}
+                              </strong>
+                              <div className="artery-stenosis-values">
+                                <span>
+                                  Narrowing percentage:{' '}
+                                  {finding.stenosis_percentage == null ||
+                                  finding.stenosis_percentage === '' ||
+                                  !Number.isFinite(Number(finding.stenosis_percentage))
+                                    ? 'Unavailable'
+                                    : `${finding.stenosis_percentage}%`}
+                                </span>
+                                <span>Severity: {finding.severity || 'Unavailable'}</span>
+                              </div>
+                              {hasDiameterMeasurement ? (
+                                <small>
+                                  {details.minimum_diameter_pixels ?? 'Unavailable'} px minimum ·{' '}
+                                  {details.reference_diameter_pixels ?? 'Unavailable'} px reference
+                                </small>
+                              ) : (
+                                <small>Experimental measurement unavailable</small>
+                              )}
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    ) : (
+                      <p>No stenosis regions were detected in the saved run.</p>
+                    )
                   ) : (
-                    <p>No stenosis regions were detected in the saved run.</p>
+                    <p>Stenosis findings are unavailable for this saved run.</p>
                   )
                 ) : (
                   <p>Stenosis results are unavailable for this image.</p>

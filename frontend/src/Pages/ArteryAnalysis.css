@@ -311,6 +311,16 @@
   color: #38bdf8;
 }
 
+.artery-metrics-grid li .artery-stenosis-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.artery-stenosis-values span {
+  color: #38bdf8;
+}
+
 .artery-metrics-grid li small {
   margin: 0;
 }
