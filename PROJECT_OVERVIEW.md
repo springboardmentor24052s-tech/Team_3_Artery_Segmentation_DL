@@ -215,6 +215,7 @@ is running.
 | Image analysis | `POST /images/{image_id}/segment`, `POST /images/{image_id}/preprocess`, `GET /images/{image_id}/preprocessed`, `POST /images/{image_id}/predict`, `POST /images/{image_id}/analysis-runs/{analysis_run_id}/vessel-analysis` |
 | Saved results | `GET /cases/{case_id}/analysis-runs`, `GET /analysis-runs/{analysis_run_id}` |
 | Artifacts/reports | `GET /analysis-runs/{analysis_run_id}/artifacts/{artifact_type}`, `GET /reports/{report_id}/download` |
+| Model analytics | `GET /model-analytics` (Data Scientist only; returns model metadata and aggregate counts without patient or case identifiers) |
 
 Image uploads use multipart form fields `file` and `case_id`; supported file
 extensions are PNG, JPEG and DICOM, with a 20 MB size limit. Artifact and report

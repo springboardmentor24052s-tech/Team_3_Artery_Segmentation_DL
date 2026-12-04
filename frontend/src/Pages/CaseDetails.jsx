@@ -190,49 +190,15 @@ export default function CaseDetails({ caseData, onBack }) {
     setSavedBadge(false)
   }
 
-  const downloadFile = (content, filename, type) => {
-    const blob = new Blob([content], { type })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = filename
-    a.click()
-    URL.revokeObjectURL(url)
-  }
-
-  const exportJSON = () => {
+  const exportReport = async format => {
     if (!analysis) return
-    const payload = {
-      case_id: caseData?.caseId,
-      patient_id: caseData?.patientId,
-      scan_file: fileName,
-      model_version: analysis.model_used,
-      analysis_run_id: analysis.analysis_run_id,
-      analysis_status: analysis.status,
-      completed_at: analysis.completed_at,
-      stenosis_findings: analysis.regions,
-      disclaimer: 'AI-assisted decision support only; not an autonomous clinical diagnosis.'
+    try {
+      const reportId = analysis.reports?.[0]?.id
+      if (!reportId) throw new Error('No persisted report is associated with this analysis.')
+      await downloadReport(reportId, format)
+    } catch (downloadError) {
+      setError(downloadError.message)
     }
-    downloadFile(JSON.stringify(payload, null, 2), `${caseKey}_report.json`, 'application/json')
-  }
-
-  const exportCSV = () => {
-    if (!analysis) return
-    const rows = [
-      ['Case ID', 'Patient ID', 'Scan File', 'Model', 'Narrowing %', 'Severity', 'Ref Diameter (px)', 'Min Diameter (px)'],
-      [
-        caseData?.caseId,
-        caseData?.patientId,
-        fileName,
-        analysis.model_used,
-        analysis.stenosis.narrowing_percentage,
-        analysis.stenosis.severity,
-        analysis.stenosis.reference_diameter_px,
-        analysis.stenosis.stenosis_diameter_px
-      ]
-    ]
-    const csv = rows.map(r => r.join(',')).join('\n')
-    downloadFile(csv, `${caseKey}_report.csv`, 'text/csv')
   }
 
   const handleSplitDrag = (e) => {
@@ -316,10 +282,10 @@ export default function CaseDetails({ caseData, onBack }) {
 
         {analysis && (
           <div style={{ marginLeft: 'auto', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <button type="button" onClick={exportJSON} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: '#1e293b', border: '1px solid #334155', color: '#e2e8f0', padding: '6px 11px', borderRadius: '8px', cursor: 'pointer', fontSize: '12px' }}>
+            <button type="button" onClick={() => exportReport('json')} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: '#1e293b', border: '1px solid #334155', color: '#e2e8f0', padding: '6px 11px', borderRadius: '8px', cursor: 'pointer', fontSize: '12px' }}>
               <Download size={13} /> JSON
             </button>
-            <button type="button" onClick={exportCSV} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: '#1e293b', border: '1px solid #334155', color: '#e2e8f0', padding: '6px 11px', borderRadius: '8px', cursor: 'pointer', fontSize: '12px' }}>
+            <button type="button" onClick={() => exportReport('csv')} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: '#1e293b', border: '1px solid #334155', color: '#e2e8f0', padding: '6px 11px', borderRadius: '8px', cursor: 'pointer', fontSize: '12px' }}>
               <Download size={13} /> CSV
             </button>
             <button type="button" onClick={async () => {

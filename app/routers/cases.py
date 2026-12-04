@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, Response
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -28,7 +28,6 @@ from app.models import (
     AnalysisRun,
     Artifact,
     CaseAccessGrant,
-    Image as ImageRecord,
     ImagingCase,
     ModelVersion,
     Patient,
@@ -451,6 +450,16 @@ def _valid_confidence(value) -> float | None:
     return confidence if math.isfinite(confidence) and 0 <= confidence <= 1 else None
 
 
+REPORT_DISCLAIMER = (
+    "AI-assisted analysis for research support only. These experimental results "
+    "are not clinically validated and are not a standalone clinical diagnosis."
+)
+
+
+def _report_date(value) -> str:
+    return value.isoformat() if hasattr(value, "isoformat") else "Unavailable"
+
+
 def _build_report_export_data(
     db: Session,
     report: Report,
@@ -465,33 +474,134 @@ def _build_report_export_data(
             detail="Report analysis not found",
         )
 
-    image = db.get(ImageRecord, run.image_id) if run and run.image_id else None
     model_version = (
         db.get(ModelVersion, run.model_version_id)
         if run and run.model_version_id
         else None
     )
     run_data = analysis_run_payload(db, run) if run else None
-    if run_data:
-        for segment in run_data["segments"]:
-            segment.pop("mask_path", None)
-            confidence = _valid_confidence(segment.get("confidence"))
-            if confidence is None:
-                segment.pop("confidence", None)
-            else:
-                segment["confidence"] = confidence
-        for finding in run_data["stenosis_findings"]:
-            details = finding.get("measurement_details")
-            if isinstance(details, dict) and "mean_probability" in details:
-                probability = _valid_confidence(details["mean_probability"])
-                if probability is None:
-                    details.pop("mean_probability", None)
-                else:
-                    details["mean_probability"] = probability
-        for artifact in run_data["artifacts"]:
-            artifact.pop("storage_path", None)
+    analysis_available = bool(run and run.status == "completed")
+    segments = (
+        (run_data or {}).get("segments", [])
+        if analysis_available
+        else []
+    )
+    findings = (
+        (run_data or {}).get("stenosis_findings", [])
+        if analysis_available
+        else []
+    )
+    if not analysis_available:
+        finding_status = "analysis_unavailable"
+    elif findings:
+        finding_status = "findings_recorded"
+    else:
+        finding_status = "no_findings_recorded"
 
-    vessel_analysis = None
+    stenosis_locations = {
+        "status": finding_status,
+        "findings": [
+            {
+                "vessel": finding.get("artery_name") or "Unavailable",
+                "location": finding.get("segment_location") or "Unavailable",
+            }
+            for finding in findings
+        ],
+    }
+    narrowing_values = {
+        "status": finding_status,
+        "findings": [
+            {
+                "location": finding.get("segment_location") or "Unavailable",
+                "percentage": (
+                    float(finding["stenosis_percentage"])
+                    if finding.get("stenosis_percentage") is not None
+                    else "Unavailable"
+                ),
+            }
+            for finding in findings
+        ],
+    }
+    severity_values = {
+        "status": finding_status,
+        "findings": [
+            {
+                "location": finding.get("segment_location") or "Unavailable",
+                "classification": finding.get("severity") or "Unavailable",
+            }
+            for finding in findings
+        ],
+    }
+
+    vessel_names = []
+    for item in [*segments, *findings]:
+        name = item.get("artery_name")
+        if name and name not in vessel_names:
+            vessel_names.append(name)
+
+    if not analysis_available:
+        segmentation_results = "Unavailable"
+    elif segments:
+        segmentation_results = [
+            {
+                "segment": segment.get("label") or "Unavailable",
+                "vessel": segment.get("artery_name") or "Unavailable",
+            }
+            for segment in segments
+        ]
+    else:
+        segmentation_results = "No segmentation results recorded"
+    if not analysis_available:
+        detected_vessels = {"status": "analysis_unavailable", "vessels": []}
+    else:
+        detected_vessels = {
+            "status": "vessels_recorded" if vessel_names else "not_recorded",
+            "vessels": vessel_names,
+        }
+
+    confidence_values = []
+    stenosis_confidence_values = []
+    for segment in segments:
+        confidence = _valid_confidence(segment.get("confidence"))
+        confidence_values.append(
+            {
+                "source": segment.get("label") or "Segmentation",
+                "confidence": (
+                    confidence if confidence is not None else "Unavailable"
+                ),
+            }
+        )
+    for finding in findings:
+        details = finding.get("measurement_details")
+        probability = (
+            _valid_confidence(details.get("mean_probability"))
+            if isinstance(details, dict)
+            else None
+        )
+        stenosis_confidence_values.append(
+            {
+                "source": finding.get("segment_location") or "Stenosis finding",
+                "confidence": (
+                    probability if probability is not None else "Unavailable"
+                ),
+            }
+        )
+    confidence_report = (
+        {
+            **({"segmentation": confidence_values} if confidence_values else {}),
+            **(
+                {"stenosis": stenosis_confidence_values}
+                if stenosis_confidence_values
+                else {}
+            ),
+        }
+        if any(
+            entry["confidence"] != "Unavailable"
+            for entry in [*confidence_values, *stenosis_confidence_values]
+        )
+        else "Unavailable"
+    )
+
     visualization_files = []
     if run:
         artifacts = db.scalars(
@@ -499,165 +609,71 @@ def _build_report_export_data(
         ).all()
         for artifact in artifacts:
             path = _prediction_artifact_path(artifact.storage_path)
-            if path is None:
-                continue
-            if artifact.artifact_type == "vessel_analysis":
-                try:
-                    loaded_vessel_analysis = json.loads(
-                        path.read_text(encoding="utf-8")
-                    )
-                    vessel_analysis = (
-                        loaded_vessel_analysis
-                        if isinstance(loaded_vessel_analysis, dict)
-                        else None
-                    )
-                except (OSError, json.JSONDecodeError):
-                    vessel_analysis = None
-            elif artifact.mime_type == "image/png":
+            if path is not None and artifact.mime_type == "image/png":
                 visualization_files.append((artifact.artifact_type, path))
+
+    visualization_values = [
+        {
+            "type": artifact_type,
+            "label": artifact_type.replace("_", " ").title(),
+            "url": (
+                f"/analysis-runs/{run.id}/artifacts/{artifact_type}"
+                if run
+                else ""
+            ),
+        }
+        for artifact_type, _ in visualization_files
+    ]
+    analysis_date = (
+        (run.completed_at or run.started_at)
+        if analysis_available and run
+        else None
+    )
+    if model_version and model_version.version:
+        model_version_value = model_version.version
+    elif run and not run.model_version_id and case.model_version:
+        model_version_value = case.model_version
+    else:
+        model_version_value = "Unavailable"
 
     data = {
         "report": {
-            "id": report.id,
-            "summary": report.summary,
-            "generated_at": report.generated_at,
+            "Patient/Case ID": patient.patient_code if patient else case.id,
+            "Imaging modality": case.modality or "Unavailable",
+            "Analysis date": _report_date(analysis_date),
+            "Segmentation results": segmentation_results,
+            "Detected vessels": detected_vessels,
+            "Stenosis locations": stenosis_locations,
+            "Estimated narrowing percentage": narrowing_values,
+            "Severity classification": severity_values,
+            "Model confidence": confidence_report,
+            "Visualization": visualization_values or "Unavailable",
+            "Model version": model_version_value,
         },
-        "patient": (
-            {
-                "id": patient.id,
-                "patient_code": patient.patient_code,
-                "age": patient.age,
-                "gender": patient.gender,
-            }
-            if patient
-            else None
-        ),
-        "case": {
-            "id": case.id,
-            "patient_id": case.patient_id,
-            "modality": case.modality,
-            "scan_date": case.scan_date,
-            "anatomical_region": case.anatomical_region,
-            "analysis_status": case.analysis_status,
-            "model_version": case.model_version,
-        },
-        "image": (
-            {
-                "id": image.id,
-                "original_filename": image.original_filename,
-                "file_format": image.file_format,
-                "file_size_bytes": image.file_size_bytes,
-                "width": image.width,
-                "height": image.height,
-                "uploaded_at": image.uploaded_at,
-            }
-            if image
-            else None
-        ),
-        "analysis": {
-            "run": run_data,
-            "model": (
-                {
-                    "name": model_version.model_name,
-                    "version": model_version.version,
-                    "architecture": model_version.architecture,
-                    "framework": model_version.framework,
-                }
-                if model_version
-                else (
-                    {"name": case.model_version, "version": None}
-                    if case.model_version
-                    else None
-                )
-            ),
-            "vessel_analysis": vessel_analysis,
-            "confidence_scores": (
-                [
-                    score
-                    for segment in run_data["segments"]
-                    if (score := _valid_confidence(segment.get("confidence")))
-                    is not None
-                ]
-                if run_data
-                else []
-            ),
-        },
-        "disclaimer": (
-            "Research-support output only. These experimental results are not "
-            "clinically validated and are not a standalone clinical diagnosis."
-        ),
+        "disclaimer": REPORT_DISCLAIMER,
     }
     return data, visualization_files
 
 
 def _csv_report_response(data: dict, report_id: str) -> Response:
-    run = (data.get("analysis") or {}).get("run") or {}
-    findings = run.get("stenosis_findings") or []
-    model = (data.get("analysis") or {}).get("model") or {}
-    confidence_scores = (data.get("analysis") or {}).get("confidence_scores") or []
-    confidence = confidence_scores[0] if confidence_scores else ""
-    vessel = (data.get("analysis") or {}).get("vessel_analysis")
-    headers = [
-        "patient_id",
-        "patient_code",
-        "case_id",
-        "image_id",
-        "analysis_date",
-        "detected_region",
-        "estimated_narrowing_percentage",
-        "severity",
-        "vessel_measurements",
-        "model_name",
-        "model_version",
-        "model_confidence",
-    ]
-    patient = data.get("patient") or {}
-    image = data.get("image") or {}
-    analysis_date = (
-        run.get("completed_at")
-        or run.get("started_at")
-        or data.get("report", {}).get("generated_at")
-        or ""
-    )
-    if hasattr(analysis_date, "isoformat"):
-        analysis_date = analysis_date.isoformat()
-
-    rows = []
-    for finding in findings or [{}]:
-        finding_measurements = finding.get("measurement_details") or {}
-        available_measurements = {
-            "vessel_analysis": vessel,
-            "finding_measurements": finding_measurements,
-        }
-        rows.append(
-            [
-                patient.get("id", ""),
-                patient.get("patient_code", ""),
-                (data.get("case") or {}).get("id", ""),
-                image.get("id", ""),
-                analysis_date,
-                finding.get("segment_location") or "",
-                finding.get("stenosis_percentage")
-                if finding.get("stenosis_percentage") is not None
-                else "",
-                finding.get("severity") or "",
-                (
-                    json.dumps(available_measurements, ensure_ascii=True)
-                    if vessel is not None or finding_measurements
-                    else ""
-                ),
-                model.get("name") or "",
-                model.get("version") or "",
-                confidence,
-            ]
+    report_fields = data["report"]
+    headers = [*report_fields, "Disclaimer"]
+    values = [
+        json.dumps(
+            jsonable_encoder(value),
+            ensure_ascii=False,
+            separators=(",", ":"),
         )
-
+        if isinstance(value, (dict, list))
+        else value
+        for value in report_fields.values()
+    ]
     output = io.StringIO(newline="")
     writer = csv.writer(output)
     writer.writerow(headers)
-    writer.writerows(rows)
+    writer.writerow([*values, data["disclaimer"]])
     return Response(
-        content=output.getvalue(),
+        content="\ufeff" + output.getvalue(),
         media_type="text/csv; charset=utf-8",
         headers={
             "Content-Disposition": (
@@ -690,11 +706,11 @@ def _pdf_report_response(
     document = SimpleDocTemplate(
         output,
         pagesize=letter,
-        rightMargin=0.65 * inch,
-        leftMargin=0.65 * inch,
-        topMargin=0.6 * inch,
-        bottomMargin=0.6 * inch,
-        title=f"Artery analysis report {report_id}",
+        rightMargin=0.7 * inch,
+        leftMargin=0.7 * inch,
+        topMargin=0.65 * inch,
+        bottomMargin=0.65 * inch,
+        title=f"Artery segmentation and stenosis report {report_id}",
     )
     styles = getSampleStyleSheet()
     styles.add(
@@ -702,186 +718,181 @@ def _pdf_report_response(
             name="ReportTitle",
             parent=styles["Title"],
             alignment=TA_CENTER,
-            textColor=colors.HexColor("#075985"),
+            textColor=colors.HexColor("#164e63"),
+            spaceAfter=8,
         )
     )
+    styles.add(
+        ParagraphStyle(
+            name="FieldLabel",
+            parent=styles["BodyText"],
+            textColor=colors.HexColor("#164e63"),
+            fontName="Helvetica-Bold",
+        )
+    )
+    report = data["report"]
     story = [
-        Paragraph("Artery Analysis Report", styles["ReportTitle"]),
-        Spacer(1, 8),
-        Paragraph(html.escape(data["disclaimer"]), styles["Italic"]),
-        Spacer(1, 12),
-    ]
-
-    def add_section(title: str, values: list[tuple[str, object]]) -> None:
-        story.append(Paragraph(html.escape(title), styles["Heading2"]))
-        table_data = [
-            [
-                Paragraph(f"<b>{html.escape(label)}</b>", styles["BodyText"]),
-                Paragraph(
-                    html.escape(str(value if value is not None else "Unavailable")),
-                    styles["BodyText"],
-                ),
-            ]
-            for label, value in values
-        ]
-        if table_data:
-            table = Table(table_data, colWidths=[1.6 * inch, 5.3 * inch])
-            table.setStyle(
-                TableStyle(
-                    [
-                        ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#eaf4f8")),
-                        ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#cbd5e1")),
-                        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                        ("LEFTPADDING", (0, 0), (-1, -1), 6),
-                        ("RIGHTPADDING", (0, 0), (-1, -1), 6),
-                        ("TOPPADDING", (0, 0), (-1, -1), 5),
-                        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-                    ]
-                )
-            )
-            story.extend([table, Spacer(1, 8)])
-
-    patient = data.get("patient") or {}
-    case = data.get("case") or {}
-    image = data.get("image") or {}
-    analysis = data.get("analysis") or {}
-    model = analysis.get("model") or {}
-    run = analysis.get("run") or {}
-    add_section(
-        "Patient",
-        [
-            ("Patient ID", patient.get("id")),
-            ("Patient code", patient.get("patient_code")),
-            ("Age", patient.get("age")),
-            ("Gender", patient.get("gender")),
-        ],
-    )
-    add_section(
-        "Imaging case",
-        [
-            ("Case ID", case.get("id")),
-            ("Modality", case.get("modality")),
-            ("Scan date", case.get("scan_date")),
-            ("Anatomical region", case.get("anatomical_region")),
-        ],
-    )
-    image_analysis_rows = [
-        ("Image ID", image.get("id")),
-        ("Image filename", image.get("original_filename")),
-        (
-            "Analysis date",
-            run.get("completed_at")
-            or run.get("started_at")
-            or data.get("report", {}).get("generated_at"),
+        Paragraph(
+            "Artery Segmentation and Stenosis Analysis Report",
+            styles["ReportTitle"],
         ),
-        ("Report generated", data.get("report", {}).get("generated_at")),
-        ("Analysis status", run.get("status")),
-        ("Model", model.get("name")),
-        ("Model version", model.get("version")),
+        Spacer(1, 6),
     ]
-    if analysis.get("confidence_scores"):
-        image_analysis_rows.append(
-            (
-                "Model confidence (saved segment scores)",
-                ", ".join(str(score) for score in analysis["confidence_scores"]),
-            )
-        )
-    add_section("Image and analysis", image_analysis_rows)
 
-    story.append(Paragraph("Segmentation results", styles["Heading2"]))
-    segments = run.get("segments") or []
-    if segments:
-        for segment in segments:
-            confidence = _valid_confidence(segment.get("confidence"))
-            story.append(
-                Paragraph(
-                    html.escape(
-                        f"{segment.get('label') or 'Saved segment'}"
-                        f" — confidence: {confidence if confidence is not None else 'Unavailable'}"
-                    ),
-                    styles["BodyText"],
-                )
-            )
-    else:
-        story.append(Paragraph("No segmentation results are saved.", styles["BodyText"]))
-    story.append(Spacer(1, 8))
+    def paragraph(value: object, style_name: str = "BodyText") -> Paragraph:
+        return Paragraph(html.escape(str(value)), styles[style_name])
 
-    story.append(Paragraph("Vessel analysis", styles["Heading2"]))
-    vessel = analysis.get("vessel_analysis")
-    if vessel:
-        add_section(
-            "Vessel measurements",
-            [
-                ("Status", vessel.get("status")),
-                ("Centerline pixels", vessel.get("centerline_pixels")),
-                ("Minimum width (pixels)", vessel.get("minimum_width_px")),
-                ("Median width (pixels)", vessel.get("median_width_px")),
-                ("Maximum width (pixels)", vessel.get("maximum_width_px")),
-                ("Measurement unit", vessel.get("measurement_unit")),
-            ],
-        )
-    else:
-        story.append(Paragraph("Vessel measurements are unavailable.", styles["BodyText"]))
-        story.append(Spacer(1, 8))
-
-    story.append(Paragraph("Stenosis findings", styles["Heading2"]))
-    findings = run.get("stenosis_findings") or []
-    if findings:
-        finding_rows = [["Region", "Narrowing (%)", "Severity", "Measurements"]]
-        for index, finding in enumerate(findings, start=1):
-            details = finding.get("measurement_details") or {}
-            if not isinstance(details, dict):
-                details = {}
-            measurements = "; ".join(
-                f"{label}: {details[key]} px"
-                for label, key in (
-                    ("Minimum diameter", "minimum_diameter_pixels"),
-                    ("Reference diameter", "reference_diameter_pixels"),
-                )
-                if details.get(key) is not None
-            ) or "Unavailable"
-            finding_rows.append(
-                [
-                    finding.get("segment_location") or f"Region {index}",
-                    str(finding.get("stenosis_percentage"))
-                    if finding.get("stenosis_percentage") is not None
-                    else "Unavailable",
-                    finding.get("severity") or "Unavailable",
-                    measurements,
-                ]
-            )
-        finding_table = Table(
-            [
-                [
-                    Paragraph(html.escape(str(cell)), styles["BodyText"])
-                    for cell in row
-                ]
-                for row in finding_rows
-            ],
-            colWidths=[1.25 * inch, 1.15 * inch, 1.05 * inch, 3.45 * inch],
-            repeatRows=1,
-        )
-        finding_table.setStyle(
-            TableStyle(
+    def add_rows(
+        rows: list[list[object]],
+        widths: list[float],
+        has_header: bool = True,
+    ) -> None:
+        table = Table(rows, colWidths=widths, repeatRows=1 if has_header else 0)
+        table_styles = [
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#cbd5e1")),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 7),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+            ("TOPPADDING", (0, 0), (-1, -1), 6),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ]
+        if has_header:
+            table_styles.extend(
                 [
                     ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#eaf4f8")),
-                    ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#cbd5e1")),
-                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                    ("LEFTPADDING", (0, 0), (-1, -1), 5),
-                    ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.HexColor("#164e63")),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
                 ]
             )
-        )
-        story.extend([finding_table, Spacer(1, 10)])
-    else:
-        story.append(Paragraph("No stenosis findings are saved.", styles["BodyText"]))
-        story.append(Spacer(1, 8))
+        else:
+            table_styles.append(
+                ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#eaf4f8"))
+            )
+        table.setStyle(TableStyle(table_styles))
+        story.append(table)
+        story.append(Spacer(1, 9))
 
+    segmentation = report["Segmentation results"]
+    if isinstance(segmentation, list):
+        segmentation_text = "<br/>".join(
+            html.escape(f"{item['segment']} — {item['vessel']}")
+            for item in segmentation
+        )
+        segmentation_cell = Paragraph(segmentation_text, styles["BodyText"])
+    else:
+        segmentation_cell = paragraph(segmentation)
+
+    detected = report["Detected vessels"]
+    if isinstance(detected, dict):
+        detected_text = (
+            "<br/>".join(html.escape(name) for name in detected["vessels"])
+            if detected["vessels"]
+            else "Unavailable"
+            if detected["status"] in {"analysis_unavailable", "not_recorded"}
+            else "No vessels recorded"
+        )
+        detected_cell = Paragraph(detected_text, styles["BodyText"])
+    else:
+        detected_cell = paragraph(detected)
+
+    initial_fields = [
+        ("Patient/Case ID", report["Patient/Case ID"]),
+        ("Imaging modality", report["Imaging modality"]),
+        ("Analysis date", report["Analysis date"]),
+        ("Segmentation results", segmentation_cell),
+        ("Detected vessels", detected_cell),
+    ]
+    add_rows(
+        [
+            [
+                paragraph("Report field", "FieldLabel"),
+                paragraph("Result", "FieldLabel"),
+            ]
+        ]
+        + [
+            [
+                paragraph(label, "FieldLabel"),
+                value if isinstance(value, Paragraph) else paragraph(value),
+            ]
+            for label, value in initial_fields
+        ],
+        [2.05 * inch, 5.15 * inch],
+    )
+
+    location_data = report["Stenosis locations"]
+    narrowing_data = report["Estimated narrowing percentage"]
+    severity_data = report["Severity classification"]
+    if location_data["status"] == "analysis_unavailable":
+        finding_rows = [["Unavailable", "Unavailable", "Unavailable"]]
+    elif location_data["status"] == "no_findings_recorded":
+        finding_rows = [
+            ["No stenosis findings recorded", "Unavailable", "Unavailable"]
+        ]
+    else:
+        finding_rows = []
+        for location, narrowing, severity in zip(
+            location_data["findings"],
+            narrowing_data["findings"],
+            severity_data["findings"],
+        ):
+            finding_rows.append(
+                [
+                    f"{location['vessel']} — {location['location']}",
+                    (
+                        f"{narrowing['percentage']}%"
+                        if narrowing["percentage"] != "Unavailable"
+                        else "Unavailable"
+                    ),
+                    severity["classification"],
+                ]
+            )
+    add_rows(
+        [
+            [
+                paragraph("Stenosis locations", "FieldLabel"),
+                paragraph("Estimated narrowing percentage", "FieldLabel"),
+                paragraph("Severity classification", "FieldLabel"),
+            ],
+            *[[paragraph(value) for value in row] for row in finding_rows],
+        ],
+        [3.0 * inch, 2.15 * inch, 2.05 * inch],
+    )
+
+    confidence = report["Model confidence"]
+    if isinstance(confidence, dict):
+        confidence_parts = []
+        for source_type, entries in confidence.items():
+            confidence_parts.extend(
+                f"{source_type.title()} — {entry['source']}: "
+                f"{entry['confidence']}"
+                for entry in entries
+            )
+        confidence_text = "<br/>".join(
+            html.escape(value) for value in confidence_parts
+        ) or "Unavailable"
+    else:
+        confidence_text = html.escape(confidence)
+    add_rows(
+        [
+            [
+                paragraph("Model confidence", "FieldLabel"),
+                Paragraph(confidence_text, styles["BodyText"]),
+            ]
+        ],
+        [2.05 * inch, 5.15 * inch],
+        has_header=False,
+    )
+
+    story.append(Paragraph("Visualization", styles["Heading2"]))
     available_images = 0
     for artifact_type, path in visualizations:
         try:
-            visual = PDFImage(str(path), width=5.8 * inch, height=3.8 * inch)
-            visual._restrictSize(5.8 * inch, 3.8 * inch)
+            visual = PDFImage(
+                str(path),
+                width=5.8 * inch,
+                height=3.8 * inch,
+                kind="bound",
+            )
         except (OSError, ValueError):
             continue
         story.extend(
@@ -896,17 +907,19 @@ def _pdf_report_response(
         )
         available_images += 1
     if not available_images:
-        story.append(Paragraph("No saved visualization files are available.", styles["BodyText"]))
-
-    summary = data.get("report", {}).get("summary")
-    if summary:
-        story.extend(
-            [
-                Spacer(1, 6),
-                Paragraph("Saved report summary", styles["Heading2"]),
-                Paragraph(html.escape(str(summary)), styles["BodyText"]),
-            ]
-        )
+        story.append(paragraph("Unavailable"))
+    story.append(Spacer(1, 3))
+    add_rows(
+        [[
+            paragraph("Model version", "FieldLabel"),
+            paragraph(report["Model version"]),
+        ]],
+        [2.05 * inch, 5.15 * inch],
+        has_header=False,
+    )
+    story.append(
+        Paragraph(html.escape(data["disclaimer"]), styles["Italic"])
+    )
     document.build(story)
     return Response(
         content=output.getvalue(),
@@ -914,6 +927,18 @@ def _pdf_report_response(
         headers={
             "Content-Disposition": (
                 f'attachment; filename="artery-analysis-{report_id}.pdf"'
+            )
+        },
+    )
+
+
+def _json_report_response(data: dict, report_id: str) -> Response:
+    return Response(
+        content=json.dumps(jsonable_encoder(data), ensure_ascii=False, indent=2),
+        media_type="application/json",
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="artery-analysis-{report_id}.json"'
             )
         },
     )
@@ -1014,27 +1039,7 @@ def download_report(
 
     get_accessible_case(db, report.case_id, current_user)
     export_data, _ = _build_report_export_data(db, report, current_user)
-    payload = {
-        "report_id": report.id,
-        "case_id": report.case_id,
-        "analysis_run": export_data["analysis"]["run"],
-        "summary": report.summary,
-        "generated_at": report.generated_at,
-        "disclaimer": export_data["disclaimer"],
-        "patient": export_data["patient"],
-        "case": export_data["case"],
-        "image": export_data["image"],
-        "model": export_data["analysis"]["model"],
-        "vessel_analysis": export_data["analysis"]["vessel_analysis"],
-    }
-    return JSONResponse(
-        content=jsonable_encoder(payload),
-        headers={
-            "Content-Disposition": (
-                f'attachment; filename="artery-analysis-{report.id}.json"'
-            )
-        },
-    )
+    return _json_report_response(export_data, report.id)
 
 
 @router.get("/reports/{report_id}/export/{export_format}")
@@ -1053,14 +1058,7 @@ def export_report(
 
     data, visualizations = _build_report_export_data(db, report, current_user)
     if export_format == "json":
-        return JSONResponse(
-            content=jsonable_encoder(data),
-            headers={
-                "Content-Disposition": (
-                    f'attachment; filename="artery-analysis-{report.id}.json"'
-                )
-            },
-        )
+        return _json_report_response(data, report.id)
     if export_format == "csv":
         return _csv_report_response(data, report.id)
     return _pdf_report_response(data, visualizations, report.id)

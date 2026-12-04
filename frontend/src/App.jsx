@@ -80,24 +80,9 @@ function ProtectedLayout() {
 function RoleRoute({ allowedRoles, children }) {
   const { user } = useOutletContext()
   if (!allowedRoles.includes(user.role)) {
-    return (
-      <Navigate
-        to={user.role === 'data_scientist' ? '/model-analytics' : '/overview'}
-        replace
-      />
-    )
+    return <Navigate to="/overview" replace />
   }
   return children
-}
-
-function HomeRoute() {
-  const { user } = useOutletContext()
-  return (
-    <Navigate
-      to={user.role === 'data_scientist' ? '/model-analytics' : '/overview'}
-      replace
-    />
-  )
 }
 
 export default function App() {
@@ -107,13 +92,9 @@ export default function App() {
       <Route path="/register" element={<Registration />} />
 
       <Route element={<ProtectedLayout />}>
-        <Route path="/" element={<HomeRoute />} />
+        <Route path="/" element={<Navigate to="/overview" replace />} />
 
-        <Route path="/overview" element={
-          <RoleRoute allowedRoles={DATA_ACCESS_ROLES}>
-            <Dashboard />
-          </RoleRoute>
-        } />
+        <Route path="/overview" element={<Dashboard />} />
         <Route path="/dashboard" element={<Navigate to="/overview" replace />} />
 
         <Route path="/cases" element={
@@ -129,7 +110,11 @@ export default function App() {
         <Route path="/segmentation" element={<Navigate to="/artery-analysis" replace />} />
         <Route path="/stenosis" element={<Navigate to="/artery-analysis" replace />} />
 
-        <Route path="/model-analytics" element={<ModelAnalytics />} />
+        <Route path="/model-analytics" element={
+          <RoleRoute allowedRoles={['data_scientist']}>
+            <ModelAnalytics />
+          </RoleRoute>
+        } />
         <Route path="/analytics" element={<Navigate to="/model-analytics" replace />} />
 
         <Route path="/reports" element={

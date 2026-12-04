@@ -835,6 +835,12 @@ body {
   border-radius: 0;
 }
 
+.overview-loading-message {
+  margin: 0 0 14px;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
 .stenosis-model-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));

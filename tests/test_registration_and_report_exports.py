@@ -30,7 +30,6 @@ from app.models import (
     Image as ImageRecord,
     ImagingCase,
     ModelVersion,
-    Patient,
     Report,
     Segment,
     StenosisFinding,
@@ -449,6 +448,7 @@ class RegistrationAndReportExportTests(unittest.TestCase):
         )
         self.assertEqual(patient_response.status_code, 201, patient_response.text)
         patient_id = patient_response.json()["id"]
+        patient_code = f"PAT-{unique_id[:12]}"
         case_response = self.client.post(
             "/cases",
             headers=headers,
@@ -465,7 +465,6 @@ class RegistrationAndReportExportTests(unittest.TestCase):
         with self.session_factory() as db:
             user = db.scalar(select(User).where(User.email.like("user-%@example.com")))
             case = db.get(ImagingCase, case_id)
-            patient = db.get(Patient, patient_id)
             image = ImageRecord(
                 case_id=case.id,
                 uploaded_by=user.id,
@@ -498,16 +497,26 @@ class RegistrationAndReportExportTests(unittest.TestCase):
                 Segment(
                     analysis_run_id=run.id,
                     label="baseline_unet_artery_mask",
+                    artery_name="Left anterior descending",
                     confidence=0.87,
                 )
             )
-            for location, narrowing, severity in (
-                ("region-1", 42.5, "Moderate"),
-                ("region-2", 73.0, "Severe"),
+            db.add(
+                Segment(
+                    analysis_run_id=run.id,
+                    label="right_coronary_artery_mask",
+                    artery_name="Right coronary artery",
+                    confidence=0.91,
+                )
+            )
+            for vessel, location, narrowing, severity in (
+                ("Left anterior descending", "region-1", 42.5, "Moderate"),
+                ("Right coronary artery", "region-2", 73.0, "Severe"),
             ):
                 db.add(
                     StenosisFinding(
                         analysis_run_id=run.id,
+                        artery_name=vessel,
                         segment_location=location,
                         stenosis_percentage=narrowing,
                         severity=severity,
@@ -573,11 +582,11 @@ class RegistrationAndReportExportTests(unittest.TestCase):
             db.add(report)
             db.commit()
             report_id = report.id
-        return report_id, patient_id, case_id
+        return report_id, patient_code
 
     def test_pdf_csv_and_json_exports_include_saved_results(self):
         _, headers = self.register_and_login()
-        report_id, patient_id, case_id = self.create_saved_report(headers)
+        report_id, patient_code = self.create_saved_report(headers)
 
         pdf = self.client.get(
             f"/reports/{report_id}/export/pdf",
@@ -587,21 +596,51 @@ class RegistrationAndReportExportTests(unittest.TestCase):
         self.assertEqual(pdf.headers["content-type"], "application/pdf")
         self.assertTrue(pdf.content.startswith(b"%PDF-"))
         self.assertIn(b"%%EOF", pdf.content[-1024:])
+        self.assertIn(b"/Subtype /Image", pdf.content)
 
         csv_response = self.client.get(
             f"/reports/{report_id}/export/csv",
             headers=headers,
         )
         self.assertEqual(csv_response.status_code, 200, csv_response.text)
-        records = list(csv.DictReader(io.StringIO(csv_response.text)))
-        self.assertEqual(len(records), 2)
-        self.assertEqual(records[0]["patient_id"], patient_id)
-        self.assertEqual(records[0]["case_id"], case_id)
-        self.assertEqual(records[0]["detected_region"], "region-1")
-        self.assertEqual(records[1]["detected_region"], "region-2")
-        self.assertEqual(records[1]["estimated_narrowing_percentage"], "73.00")
-        self.assertIn("minimum_diameter_pixels", records[0]["vessel_measurements"])
-        self.assertEqual(records[0]["model_version"], "test-v1")
+        records = list(
+            csv.DictReader(
+                io.StringIO(csv_response.content.decode("utf-8-sig"))
+            )
+        )
+        self.assertEqual(len(records), 1)
+        csv_report = records[0]
+        required_fields = [
+            "Patient/Case ID",
+            "Imaging modality",
+            "Analysis date",
+            "Segmentation results",
+            "Detected vessels",
+            "Stenosis locations",
+            "Estimated narrowing percentage",
+            "Severity classification",
+            "Model confidence",
+            "Visualization",
+            "Model version",
+        ]
+        self.assertEqual(list(csv_report)[:-1], required_fields)
+        self.assertEqual(csv_report["Patient/Case ID"], patient_code)
+        self.assertEqual(csv_report["Imaging modality"], "Angiography")
+        self.assertEqual(csv_report["Model version"], "test-v1")
+        self.assertEqual(
+            json.loads(csv_report["Detected vessels"])["vessels"],
+            ["Left anterior descending", "Right coronary artery"],
+        )
+        self.assertEqual(
+            len(json.loads(csv_report["Stenosis locations"])["findings"]),
+            2,
+        )
+        self.assertEqual(
+            csv_report["Disclaimer"],
+            "AI-assisted analysis for research support only. These experimental "
+            "results are not clinically validated and are not a standalone "
+            "clinical diagnosis.",
+        )
 
         json_response = self.client.get(
             f"/reports/{report_id}/export/json",
@@ -609,13 +648,56 @@ class RegistrationAndReportExportTests(unittest.TestCase):
         )
         self.assertEqual(json_response.status_code, 200, json_response.text)
         exported = json_response.json()
-        self.assertEqual(exported["patient"]["id"], patient_id)
-        self.assertEqual(exported["case"]["id"], case_id)
-        self.assertEqual(exported["analysis"]["model"]["version"], "test-v1")
-        self.assertEqual(exported["analysis"]["vessel_analysis"]["centerline_pixels"], 42)
-        self.assertEqual(len(exported["analysis"]["run"]["stenosis_findings"]), 2)
+        self.assertEqual(set(exported), {"report", "disclaimer"})
+        report_data = exported["report"]
+        self.assertEqual(list(report_data), required_fields)
+        self.assertEqual(report_data["Patient/Case ID"], patient_code)
+        self.assertEqual(report_data["Model version"], "test-v1")
+        self.assertEqual(
+            report_data["Detected vessels"]["vessels"],
+            ["Left anterior descending", "Right coronary artery"],
+        )
+        self.assertEqual(
+            [finding["percentage"] for finding in report_data[
+                "Estimated narrowing percentage"
+            ]["findings"]],
+            [42.5, 73.0],
+        )
+        self.assertEqual(
+            [
+                finding["percentage"]
+                for finding in json.loads(
+                    csv_report["Estimated narrowing percentage"]
+                )["findings"]
+            ],
+            [42.5, 73.0],
+        )
+        self.assertEqual(
+            report_data["Stenosis locations"]["status"],
+            "findings_recorded",
+        )
+        self.assertEqual(
+            len(report_data["Visualization"]),
+            1,
+        )
+        self.assertEqual(
+            report_data["Model confidence"]["segmentation"][0]["confidence"],
+            0.87,
+        )
         self.assertNotIn("password", json_response.text.lower())
-        self.assertIn("not a standalone clinical diagnosis", exported["disclaimer"])
+        self.assertNotIn("age", report_data)
+        self.assertNotIn("gender", report_data)
+        self.assertNotIn("original_filename", json_response.text.lower())
+        self.assertEqual(csv_report["Patient/Case ID"], report_data["Patient/Case ID"])
+        self.assertEqual(csv_report["Model version"], report_data["Model version"])
+        self.assertEqual(csv_report["Disclaimer"], exported["disclaimer"])
+
+        compatibility = self.client.get(
+            f"/reports/{report_id}/download",
+            headers=headers,
+        )
+        self.assertEqual(compatibility.status_code, 200)
+        self.assertEqual(compatibility.json(), exported)
 
     def test_empty_report_exports_and_existing_json_route(self):
         _, headers = self.register_and_login()
@@ -661,23 +743,63 @@ class RegistrationAndReportExportTests(unittest.TestCase):
                     self.client.get(
                         f"/reports/{report_id}/export/csv",
                         headers=headers,
-                    ).text
+                    ).content.decode("utf-8-sig")
                 )
             )
         )
         self.assertEqual(len(csv_rows), 1)
-        self.assertEqual(csv_rows[0]["detected_region"], "")
+        self.assertEqual(
+            csv_rows[0]["Stenosis locations"],
+            '{"status":"analysis_unavailable","findings":[]}',
+        )
+        self.assertEqual(csv_rows[0]["Model confidence"], "Unavailable")
 
         compatibility = self.client.get(
             f"/reports/{report_id}/download",
             headers=headers,
         )
         self.assertEqual(compatibility.status_code, 200)
-        self.assertIsNone(compatibility.json()["analysis_run"])
+        self.assertEqual(
+            compatibility.json()["report"]["Stenosis locations"]["status"],
+            "analysis_unavailable",
+        )
+
+        with self.session_factory() as db:
+            user = db.scalar(select(User).where(User.email.like("user-%@example.com")))
+            completed_run = AnalysisRun(
+                case_id=case["id"],
+                started_by=user.id,
+                status="completed",
+                started_at=datetime.now(timezone.utc),
+                completed_at=datetime.now(timezone.utc),
+            )
+            db.add(completed_run)
+            db.flush()
+            completed_report = Report(
+                case_id=case["id"],
+                analysis_run_id=completed_run.id,
+                created_by=user.id,
+            )
+            db.add(completed_report)
+            db.commit()
+            completed_report_id = completed_report.id
+
+        no_findings = self.client.get(
+            f"/reports/{completed_report_id}/export/json",
+            headers=headers,
+        ).json()["report"]
+        self.assertEqual(
+            no_findings["Stenosis locations"]["status"],
+            "no_findings_recorded",
+        )
+        self.assertEqual(
+            no_findings["Estimated narrowing percentage"]["status"],
+            "no_findings_recorded",
+        )
 
     def test_report_exports_require_authentication_and_case_ownership(self):
         _, owner_headers = self.register_and_login()
-        report_id, _, _ = self.create_saved_report(owner_headers)
+        report_id, _ = self.create_saved_report(owner_headers)
         _, other_headers = self.register_and_login()
 
         missing_auth = self.client.get(f"/reports/{report_id}/export/json")

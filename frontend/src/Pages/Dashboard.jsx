@@ -1,6 +1,6 @@
 
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useOutletContext } from 'react-router-dom'
 import {
   Activity,
   ArrowRight,
@@ -19,14 +19,6 @@ import {
   Microscope
 } from 'lucide-react'
 import { apiGet } from '../Services/api'
-
-function getCurrentUser() {
-  try {
-    return JSON.parse(localStorage.getItem('current_user') || '{}')
-  } catch {
-    return {}
-  }
-}
 
 function isStenosisRun(run) {
   return run.status === 'completed' &&
@@ -99,19 +91,22 @@ function RoleWelcome({ eyebrow, title, description }) {
 
 export default function Dashboard() {
   const navigate = useNavigate()
-  const currentUser = getCurrentUser()
-  const role = currentUser.role || 'medical_researcher'
+  const { user } = useOutletContext()
+  const role = user?.role
 
   const [cases, setCases] = useState([])
   const [analyses, setAnalyses] = useState({})
+  const [imageCount, setImageCount] = useState(0)
   const [error, setError] = useState('')
 
-  // Only roles authorized for identifiable clinical records
-  // should request patient and case endpoints.
+  // Only roles with backend-authorized record access request patient data.
   const showClinicalData = [
-    'radiologist_clinician',
-    'administrator'
+    'clinician',
+    'medical_researcher',
+    'admin'
   ].includes(role)
+  const [patientCount, setPatientCount] = useState(0)
+  const [loading, setLoading] = useState(showClinicalData)
 
   useEffect(() => {
     if (!showClinicalData) return undefined
@@ -121,6 +116,7 @@ export default function Dashboard() {
     async function loadDashboard() {
       try {
         setError('')
+        setLoading(true)
 
         const [patients, caseRecords] = await Promise.all([
           apiGet('/patients'),
@@ -137,9 +133,10 @@ export default function Dashboard() {
           caseRecords.map(async record => {
             const patient = patientById.get(record.patient_id)
 
-            const runs = await apiGet(
-              `/cases/${encodeURIComponent(record.id)}/analysis-runs`
-            )
+            const [runs, images] = await Promise.all([
+              apiGet(`/cases/${encodeURIComponent(record.id)}/analysis-runs`),
+              apiGet(`/images?case_id=${encodeURIComponent(record.id)}`)
+            ])
 
             const latestStenosis = runs.find(isStenosisRun)
             const latestSegmentation = runs.find(isSegmentationRun)
@@ -208,6 +205,8 @@ export default function Dashboard() {
               age: patient?.age,
               gender: patient?.gender,
               riskFactors: patient?.risk_factors,
+              uploadedImages: images.length,
+              completedRuns: runs.filter(run => run.status === 'completed').length,
               status: hasCompletedRun
                 ? 'Completed'
                 : latestRunStatus === 'running'
@@ -220,6 +219,10 @@ export default function Dashboard() {
         )
 
         if (active) {
+          setPatientCount(patients.length)
+          setImageCount(
+            caseRows.reduce((total, item) => total + item.uploadedImages, 0)
+          )
           setCases(caseRows)
           setAnalyses(analysisByCase)
         }
@@ -227,6 +230,8 @@ export default function Dashboard() {
         if (active) {
           setError(loadError.message || 'Unable to load dashboard data.')
         }
+      } finally {
+        if (active) setLoading(false)
       }
     }
 
@@ -252,21 +257,27 @@ export default function Dashboard() {
     ).length
 
     return {
+      totalPatients: patientCount,
       totalCases: cases.length,
+      totalImages: imageCount,
       analyzedCount: analyzedEntries.length,
+      completedAnalyses: cases.reduce(
+        (total, item) => total + item.completedRuns,
+        0
+      ),
       criticalCount,
       pendingCount
     }
-  }, [cases, analyses])
+  }, [patientCount, imageCount, cases, analyses])
 
   // ML ENGINEER DASHBOARD
-  if (role === 'data_scientist_ml_engineer') {
+  if (role === 'data_scientist') {
     return (
       <div>
         <RoleWelcome
           eyebrow="MODEL DEVELOPMENT WORKSPACE"
           title="AI & Model Analytics"
-          description="Monitor model performance, inspect segmentation outputs and access the artery analysis pipeline."
+          description="Review registered model checkpoints and available evaluation results."
         />
 
         <div className="overview-welcome">
@@ -279,9 +290,9 @@ export default function Dashboard() {
             <h2>Welcome to the ML workspace</h2>
 
             <p>
-              Access model evaluation, segmentation outputs and
-              stenosis detection tools. Model results should be
-              interpreted as experimental decision-support outputs.
+              Review registered model checkpoints and de-identified
+              aggregate analysis results. Patient and case records remain
+              restricted by the existing data-access policy.
             </p>
           </div>
 
@@ -295,14 +306,6 @@ export default function Dashboard() {
             description="Review available model benchmarks and performance metrics."
             buttonText="Open Analytics"
             onClick={() => navigate('/model-analytics')}
-          />
-
-          <DashboardCard
-            icon={Activity}
-            title="Artery Analysis"
-            description="Access the segmentation and stenosis detection workflow, subject to authorized data access."
-            buttonText="Open Analysis"
-            onClick={() => navigate('/artery-analysis')}
           />
         </div>
 
@@ -318,7 +321,7 @@ export default function Dashboard() {
   }
 
   // ADMINISTRATOR DASHBOARD
-  if (role === 'administrator') {
+  if (role === 'admin') {
     return (
       <div>
         <RoleWelcome
@@ -332,6 +335,11 @@ export default function Dashboard() {
             {error}
           </div>
         )}
+        {loading && (
+          <div className="overview-loading-message" role="status">
+            Loading dashboard data…
+          </div>
+        )}
 
         <div className="overview-stat-grid">
           <div className="overview-stat-card">
@@ -339,10 +347,10 @@ export default function Dashboard() {
               <Users size={20} />
             </div>
             <span className="overview-stat-value">
-              {stats.totalCases}
+              {loading || error ? '—' : stats.totalPatients}
             </span>
-            <h3>Imaging Cases</h3>
-            <p>Cases currently accessible</p>
+            <h3>Accessible Patients</h3>
+            <p>Patient records available to your account</p>
           </div>
 
           <div className="overview-stat-card">
@@ -350,10 +358,21 @@ export default function Dashboard() {
               <CheckCircle2 size={20} />
             </div>
             <span className="overview-stat-value">
-              {stats.analyzedCount}
+              {loading || error ? '—' : stats.totalCases}
             </span>
-            <h3>Analyzed Cases</h3>
-            <p>Cases with completed analysis</p>
+            <h3>Imaging Cases</h3>
+            <p>Cases currently accessible</p>
+          </div>
+
+          <div className="overview-stat-card">
+            <div className="overview-stat-icon">
+              <FilePlus2 size={20} />
+            </div>
+            <span className="overview-stat-value">
+              {loading || error ? '—' : stats.totalImages}
+            </span>
+            <h3>Uploaded Images</h3>
+            <p>Images linked to accessible cases</p>
           </div>
 
           <div className="overview-stat-card">
@@ -361,7 +380,18 @@ export default function Dashboard() {
               <Clock3 size={20} />
             </div>
             <span className="overview-stat-value">
-              {stats.pendingCount}
+              {loading || error ? '—' : stats.completedAnalyses}
+            </span>
+            <h3>Completed Analyses</h3>
+            <p>Saved analysis runs</p>
+          </div>
+
+          <div className="overview-stat-card">
+            <div className="overview-stat-icon">
+              <BellRing size={20} />
+            </div>
+            <span className="overview-stat-value">
+              {loading || error ? '—' : stats.pendingCount}
             </span>
             <h3>Pending Cases</h3>
             <p>Cases awaiting analysis</p>
@@ -372,10 +402,10 @@ export default function Dashboard() {
               <BellRing size={20} />
             </div>
             <span className="overview-stat-value">
-              {stats.criticalCount}
+              {loading || error ? '—' : stats.criticalCount}
             </span>
             <h3>High-Risk Results</h3>
-            <p>Results requiring clinical review</p>
+            <p>Measured severe regions; review required</p>
           </div>
         </div>
 
@@ -386,14 +416,6 @@ export default function Dashboard() {
             description="Review the patient and imaging case records available to your account."
             buttonText="View Records"
             onClick={() => navigate('/cases')}
-          />
-
-          <DashboardCard
-            icon={ChartNoAxesCombined}
-            title="Model Analytics"
-            description="Access model performance and evaluation information."
-            buttonText="View Analytics"
-            onClick={() => navigate('/model-analytics')}
           />
 
           <DashboardCard
@@ -409,7 +431,6 @@ export default function Dashboard() {
   }
 
   // MEDICAL RESEARCHER DASHBOARD
-  // No identifiable clinical endpoints are requested here.
   if (role === 'medical_researcher') {
     return (
       <div>
@@ -438,23 +459,60 @@ export default function Dashboard() {
           <Microscope size={54} className="overview-welcome-icon" />
         </div>
 
+        {error && (
+          <div className="login-error" role="alert">
+            {error}
+          </div>
+        )}
+        {loading && (
+          <div className="overview-loading-message" role="status">
+            Loading dashboard data…
+          </div>
+        )}
+
         <div className="overview-stat-grid">
+          <div className="overview-stat-card">
+            <div className="overview-stat-icon">
+              <Users size={20} />
+            </div>
+            <span className="overview-stat-value">
+              {loading || error ? '—' : stats.totalPatients}
+            </span>
+            <h3>Accessible Patients</h3>
+            <p>Records available to your account</p>
+          </div>
+
           <div className="overview-stat-card">
             <div className="overview-stat-icon">
               <Database size={20} />
             </div>
-            <span className="overview-stat-value">—</span>
-            <h3>Research Dataset</h3>
-            <p>Separate research dataset integration pending</p>
+            <span className="overview-stat-value">
+              {loading || error ? '—' : stats.totalCases}
+            </span>
+            <h3>Accessible Cases</h3>
+            <p>Cases available to your account</p>
+          </div>
+
+          <div className="overview-stat-card">
+            <div className="overview-stat-icon">
+              <FilePlus2 size={20} />
+            </div>
+            <span className="overview-stat-value">
+              {loading || error ? '—' : stats.totalImages}
+            </span>
+            <h3>Uploaded Images</h3>
+            <p>Images linked to accessible cases</p>
           </div>
 
           <div className="overview-stat-card">
             <div className="overview-stat-icon">
               <CheckCircle2 size={20} />
             </div>
-            <span className="overview-stat-value">—</span>
-            <h3>Research Analyses</h3>
-            <p>Research analysis integration pending</p>
+            <span className="overview-stat-value">
+              {loading || error ? '—' : stats.completedAnalyses}
+            </span>
+            <h3>Completed Analyses</h3>
+            <p>Saved analysis runs</p>
           </div>
         </div>
 
@@ -496,7 +554,7 @@ export default function Dashboard() {
   }
 
   // RADIOLOGIST / CLINICIAN DASHBOARD
-  if (role !== 'radiologist_clinician') {
+  if (role !== 'clinician') {
     return (
       <div>
         <RoleWelcome
@@ -558,6 +616,11 @@ export default function Dashboard() {
           {error}
         </div>
       )}
+      {loading && (
+        <div className="overview-loading-message" role="status">
+          Loading dashboard data…
+        </div>
+      )}
 
       <div className="overview-stat-grid">
         <div className="overview-stat-card">
@@ -566,11 +629,11 @@ export default function Dashboard() {
           </div>
 
           <span className="overview-stat-value">
-            {stats.totalCases}
+            {loading || error ? '—' : stats.totalPatients}
           </span>
 
-          <h3>Registered Cases</h3>
-          <p>Cases in your workspace</p>
+          <h3>Accessible Patients</h3>
+          <p>Patient records available to your account</p>
         </div>
 
         <div className="overview-stat-card">
@@ -588,11 +651,11 @@ export default function Dashboard() {
             className="overview-stat-value"
             style={{ color: '#34d399' }}
           >
-            {stats.analyzedCount}
+            {loading || error ? '—' : stats.totalCases}
           </span>
 
-          <h3>AI Scans Completed</h3>
-          <p>Saved analysis runs</p>
+          <h3>Imaging Cases</h3>
+          <p>Cases currently accessible</p>
         </div>
 
         <div className="overview-stat-card">
@@ -610,11 +673,11 @@ export default function Dashboard() {
             className="overview-stat-value"
             style={{ color: '#f87171' }}
           >
-            {stats.criticalCount}
+            {loading || error ? '—' : stats.totalImages}
           </span>
 
-          <h3>High / Critical Alerts</h3>
-          <p>Measured severe regions; review required</p>
+          <h3>Uploaded Images</h3>
+          <p>Images linked to accessible cases</p>
         </div>
 
         <div className="overview-stat-card">
@@ -632,11 +695,55 @@ export default function Dashboard() {
             className="overview-stat-value"
             style={{ color: '#fbbf24' }}
           >
-            {stats.pendingCount}
+            {loading || error ? '—' : stats.completedAnalyses}
+          </span>
+
+          <h3>Completed Analyses</h3>
+          <p>Saved analysis runs</p>
+        </div>
+
+        <div className="overview-stat-card">
+          <div
+            className="overview-stat-icon"
+            style={{
+              background: 'rgba(245, 158, 11, 0.14)',
+              color: '#fbbf24'
+            }}
+          >
+            <Clock3 size={20} />
+          </div>
+
+          <span
+            className="overview-stat-value"
+            style={{ color: '#fbbf24' }}
+          >
+            {loading || error ? '—' : stats.pendingCount}
           </span>
 
           <h3>Pending Angiograms</h3>
           <p>Awaiting scan acquisition</p>
+        </div>
+
+        <div className="overview-stat-card">
+          <div
+            className="overview-stat-icon"
+            style={{
+              background: 'rgba(239, 68, 68, 0.14)',
+              color: '#f87171'
+            }}
+          >
+            <BellRing size={20} />
+          </div>
+
+          <span
+            className="overview-stat-value"
+            style={{ color: '#f87171' }}
+          >
+            {loading || error ? '—' : stats.criticalCount}
+          </span>
+
+          <h3>High-Risk Results</h3>
+          <p>Measured severe regions; review required</p>
         </div>
       </div>
 
@@ -738,7 +845,15 @@ export default function Dashboard() {
                   )
                 })}
 
-                {cases.length === 0 && (
+                {!loading && error && (
+                  <tr>
+                    <td colSpan="4" style={{ textAlign: 'center', padding: '24px' }}>
+                      Case data could not be loaded.
+                    </td>
+                  </tr>
+                )}
+
+                {!loading && !error && cases.length === 0 && (
                   <tr>
                     <td
                       colSpan="4"
@@ -787,12 +902,6 @@ export default function Dashboard() {
               path: '/artery-analysis',
               tag: 'Analysis'
             },
-            {
-              title: '3. Model Analytics',
-              desc: 'Review available model evaluation metrics.',
-              path: '/model-analytics',
-              tag: 'Validation'
-            }
           ].map(mod => (
             <div
               key={mod.title}

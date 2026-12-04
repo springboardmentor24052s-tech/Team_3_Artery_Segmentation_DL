@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 
 const commonNavigation = [
-  { label: 'Overview', path: '/overview', icon: LayoutDashboard },
+  { label: 'Dashboard', path: '/overview', icon: LayoutDashboard },
   { label: 'Patients & Cases', path: '/cases', icon: Users },
   { label: 'Artery Analysis', path: '/artery-analysis', icon: Activity },
   { label: 'Reports', path: '/reports', icon: FileText }
@@ -25,11 +25,11 @@ const navigationByRole = {
   clinician: commonNavigation,
   medical_researcher: commonNavigation,
   data_scientist: [
+    { label: 'Dashboard', path: '/overview', icon: LayoutDashboard },
     { label: 'Model Analytics', path: '/model-analytics', icon: ChartNoAxesCombined }
   ],
   admin: [
     ...commonNavigation,
-    { label: 'Model Analytics', path: '/model-analytics', icon: ChartNoAxesCombined },
     { label: 'Administration', path: '/admin/users', icon: UserCog }
   ]
 }

@@ -39,7 +39,16 @@ API; do not run both applications behind the same API base URL.
   `PATCH /auth/admin/users/{id}/role`, `PATCH /auth/admin/users/{id}/status`,
   and `GET /auth/admin/audit-logs`.
 - Saved report downloads: `GET /reports/{id}/export/pdf`, `/csv`, or `/json`.
-  The existing `GET /reports/{id}/download` remains a JSON compatibility route.
+  All formats and the JSON compatibility route
+  (`GET /reports/{id}/download`) use the same saved analysis data and contain
+  the 11 report fields: Patient/Case ID, Imaging modality, Analysis date,
+  Segmentation results, Detected vessels, Stenosis locations, Estimated
+  narrowing percentage, Severity classification, Model confidence,
+  Visualization, and Model version. The disclaimer is included separately;
+  JSON uses arrays/objects for multiple findings, CSV serializes those values
+  in cells, and PDF includes available saved visualization images. Missing
+  values are marked `Unavailable`, while completed analyses with no recorded
+  stenosis findings are identified separately.
 - Patient records: `POST /patients`, `GET /patients`, `GET /patients/{id}`,
   and `PATCH /patients/{id}`.
 - Cases: `POST /cases`, `GET /cases`, `GET /cases/{id}`, and

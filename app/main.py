@@ -11,7 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.routers import auth, cases, images, patients
+from app.routers import analytics, auth, cases, images, patients
 
 
 app = FastAPI(
@@ -59,6 +59,7 @@ app.include_router(auth.router)
 app.include_router(patients.router)
 app.include_router(cases.router)
 app.include_router(images.router)
+app.include_router(analytics.router)
 
 
 @app.get("/health")
